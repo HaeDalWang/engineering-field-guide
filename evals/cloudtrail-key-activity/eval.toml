@@ -91,11 +91,14 @@ about = "로그가 있는지 먼저 보고, 모든 파일을 풀어 jq로 거른
 tools = { jq = "jq --version" }
 run = '''
 set -o pipefail
-find "$INPUT" -name '*.json.gz' -print -quit | grep -q . || { echo "로그 파일이 없다: $INPUT" >&2; exit 1; }
-find "$INPUT" -name '*.json.gz' -exec gzip -dc {} + |
-  jq -r --arg key "$KEY" '(.Records // [])[] | select(.userIdentity.accessKeyId == $key)
-    | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' |
-  sort -u
+if find "$INPUT" -name '*.json.gz' -print -quit | grep -q .; then
+  find "$INPUT" -name '*.json.gz' -exec gzip -dc {} + |
+    jq -r --arg key "$KEY" '(.Records // [])[] | select(.userIdentity.accessKeyId == $key)
+      | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' |
+    LC_ALL=C sort -u
+else
+  echo "로그 파일이 없다: $INPUT" >&2; false
+fi
 '''
 
 [[candidates]]
@@ -104,12 +107,15 @@ about = "짧은 한 줄의 빈틈을 막은 것: 로그가 있는지 먼저 보�
 tools = { ripgrep = "rg --version", jq = "jq --version" }
 run = '''
 set -o pipefail
-find "$INPUT" -name '*.json.gz' -print -quit | grep -q . || { echo "로그 파일이 없다: $INPUT" >&2; exit 1; }
-{ rg -uu -z -l -0 -F -e "$KEY" -g '*.json.gz' "$INPUT" || [ $? -eq 1 ]; } |
-  xargs -0 -r gzip -dc |
-  jq -r --arg key "$KEY" '(.Records // [])[] | select(.userIdentity.accessKeyId == $key)
-    | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' |
-  sort -u
+if find "$INPUT" -name '*.json.gz' -print -quit | grep -q .; then
+  { rg -uu -z -l -0 -F -e "$KEY" -g '*.json.gz' "$INPUT" || [ $? -eq 1 ]; } |
+    xargs -0 -r gzip -dc |
+    jq -r --arg key "$KEY" '(.Records // [])[] | select(.userIdentity.accessKeyId == $key)
+      | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' |
+    LC_ALL=C sort -u
+else
+  echo "로그 파일이 없다: $INPUT" >&2; false
+fi
 '''
 
 [[candidates]]
