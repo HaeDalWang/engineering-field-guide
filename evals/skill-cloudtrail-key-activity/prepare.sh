@@ -1,0 +1,1 @@
+../cloudtrail-key-activity/prepare.sh

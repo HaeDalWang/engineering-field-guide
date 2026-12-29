@@ -147,6 +147,11 @@ class Maker:
                     f"AWSLogs/{ACCOUNT}/CloudTrail-Digest/{region}/{day}/{ACCOUNT}_CloudTrail-Digest_{region}_main_{region}_{when:%Y%m%dT%H%M%SZ}.json",
                     json.dumps({"awsAccountId": ACCOUNT, "digestStartTime": f"{when:%Y-%m-%dT%H:%M:%SZ}", "digestSignatureAlgorithm": "SHA256withRSA", "logFiles": []}, separators=(",", ":")),
                 )
+                # 인사이트를 켜면 userIdentity가 없는 이벤트도 쌓인다
+                self.write(
+                    f"AWSLogs/{ACCOUNT}/CloudTrail-Insight/{region}/{day}/{ACCOUNT}_CloudTrail-Insight_{region}_{when:%Y%m%dT%H%MZ}_{self.digest('file')[:16]}.json",
+                    json.dumps({"Records": [{"eventVersion": "1.08", "eventTime": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "awsRegion": region, "eventID": self.digest("insight")[:36], "eventType": "AwsCloudTrailInsight", "recipientAccountId": ACCOUNT, "insightDetails": {"state": "Start", "eventSource": "autoscaling.amazonaws.com", "eventName": "CompleteLifecycleAction", "insightType": "ApiCallRateInsight"}, "eventCategory": "Insight"}]}, separators=(",", ":")),
+                )
         return self
 
     def expect(self):
@@ -160,6 +165,7 @@ def main():
     Maker(out, "common").logs(files=1200, events=120, key_every=1, about_key=True).expect()
     Maker(out, "unused-key").logs(files=24, events=20, key_every=0, about_key=False).expect()
     Maker(out, "broken-file").logs(files=24, events=20, key_every=4, about_key=True)
+    Maker(out, "no-logs").write("notes.txt", "s3 sync ...\n")
     hidden = Maker(out, "gitignored").logs(files=24, events=20, key_every=4, about_key=True)
     hidden.expect()
     hidden.write(".git/HEAD", "ref: refs/heads/main\n")
