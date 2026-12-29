@@ -49,5 +49,6 @@ docker run --rm -v "$PWD:/guide" efg run terraform-plan-destroys
 - 비교 표현 검사는 정해 둔 단어만 찾는다. 돌려 말한 문장은 지나칠 수 있다.
 - 시간과 메모리는 한 실험 안에서만 비교한다. 다른 컴퓨터의 숫자와 견주지 않는다.
 - 메모리는 가장 큰 프로세스 하나의 값이다. 여러 프로세스를 쓰는 방법은 합계가 더 크다.
+- 후보 명령을 가둬 두지는 않는다. 에이전트처럼 스스로 돌아다니는 후보는 정답을 만드는 스크립트를 찾아낼 수 있다. [agent.sh](evals/skill-cloudtrail-key-activity/agent.sh)처럼 읽을 수 있는 곳을 막고 돌린다.
 
 결정의 이유는 [docs/HOW-IT-WORKS.html](docs/HOW-IT-WORKS.html)에 있다.
