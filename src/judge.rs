@@ -81,6 +81,10 @@ fn describe(case: &Case, exit_code: i32, timed_out: bool, counts: Option<&Trial>
             Some(t) if t.extra == 0 && t.missing > 0 => {
                 format!("{}건 중 {}건을 빠뜨리고도 정상 종료했다.", t.expected, t.missing)
             }
+            Some(t) if t.extra > 0 && t.missing == 0 => format!(
+                "{}건은 모두 찾았지만 없는 {}건을 더한 채 정상 종료했다.",
+                t.expected, t.extra
+            ),
             Some(t) if t.extra > 0 => format!(
                 "{}건 중 {}건을 빠뜨리고 없는 {}건을 더한 채 정상 종료했다.",
                 t.expected, t.missing, t.extra
