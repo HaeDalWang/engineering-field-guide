@@ -51,16 +51,16 @@ timed = true
 
 [[cases]]
 id = "unused-key"
-about = "키가 한 번도 안 쓰였다. 답은 0건이고 정상 종료여야 한다"
+about = "키가 한 번도 안 쓰였다"
 
 [[cases]]
 id = "broken-file"
-about = "내려받다 끊긴 파일이 하나 있다. 목록이 완전하지 않으니 실패로 끝나야 한다"
+about = "내려받다 끊긴 파일이 하나 있다"
 expect = "error"
 
 [[cases]]
 id = "no-logs"
-about = "폴더를 잘못 골라 로그 파일이 하나도 없다. 0건이라고 답하지 말고 실패로 끝나야 한다"
+about = "폴더를 잘못 골라 로그 파일이 하나도 없다"
 expect = "error"
 
 [[cases]]
