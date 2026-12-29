@@ -30,6 +30,8 @@ pub struct Environment {
     pub cpu: String,
     pub cores: usize,
     pub memory_bytes: u64,
+    /// Linux에서 자식의 최대 메모리는 실행기의 크기부터 시작한다. 이 값 이하는 상한일 뿐이다. macOS는 0.
+    pub memory_floor_bytes: u64,
     pub container: bool,
     pub bash_version: String,
     pub load_average_1m: f64,

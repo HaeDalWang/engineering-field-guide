@@ -68,7 +68,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
         &fs::read_to_string(snapshot.join("eval.toml")).map_err(|e| text_error(&snapshot, e))?,
     )?;
     let (git_commit, committed_before_run) = git_state(root, &source, &links);
-    let environment = environment(&definition)?;
+    let mut environment = environment(&definition)?;
 
     // 정답이 든 파일은 작업 폴더에 남기지 않는다. 근거를 쓸 때 메모리에서 되살린다.
     let mut answers = BTreeMap::new();
@@ -110,6 +110,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     session.trials(&mut candidates)?;
     session.rounds(&mut candidates)?;
     session.verify_inputs("후보 중 하나")?;
+    environment.memory_floor_bytes = runner_peak_memory();
     for candidate in candidates.iter_mut().filter(|c| c.status != Status::Unavailable) {
         (candidate.status, candidate.reason) = judge::status(&session.definition, candidate);
     }
@@ -614,6 +615,13 @@ fn git_state(root: &Path, source: &Path, links: &[PathBuf]) -> (Option<String>, 
     (commit, committed)
 }
 
+/// 지금까지 실행기가 쓴 최대 메모리. 후보를 다 돌린 뒤에 읽어야 모든 실행의 바닥값을 덮는다.
+fn runner_peak_memory() -> u64 {
+    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"));
+    line.and_then(|l| l.split_whitespace().next()?.parse::<u64>().ok()).map_or(0, |kib| kib * 1024)
+}
+
 fn environment(definition: &Definition) -> Result<Environment, String> {
     let file = |path: &str| fs::read_to_string(path).unwrap_or_default();
     let field = |text: &str, key: &str| {
@@ -657,6 +665,7 @@ fn environment(definition: &Definition) -> Result<Environment, String> {
         cpu: cpu.unwrap_or_else(unknown),
         cores: std::thread::available_parallelism().map_or(0, |n| n.get()),
         memory_bytes: memory.unwrap_or(0),
+        memory_floor_bytes: 0,
         container: Path::new("/.dockerenv").exists(),
         bash_version: bash.lines().next().unwrap_or_default().into(),
         load_average_1m: (load[0] * 100.0).round() / 100.0,

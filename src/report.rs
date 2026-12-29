@@ -39,8 +39,9 @@ fn memory(bytes: f64) -> String {
     format!("{:.1}MB", bytes / 1_048_576.0)
 }
 
-fn amount(metric: &str, value: f64) -> String {
+fn amount(metric: &str, value: f64, floor: u64) -> String {
     match metric {
+        "peak_memory" if value <= floor as f64 => format!("{} 이하", memory(value)),
         "peak_memory" => memory(value),
         "pass_rate" => format!("{:.0}%", value * 100.0),
         "wall" | "cpu" => time(value),
@@ -60,7 +61,7 @@ fn label(metric: &str) -> String {
 }
 
 /// below는 통과 기준에 못 미쳤지만 맞은 시행끼리는 견주는 후보다.
-fn sentence(metric: &str, verdict: &Verdict, below: &BTreeSet<&str>) -> Option<String> {
+fn sentence(metric: &str, verdict: &Verdict, below: &BTreeSet<&str>, floor: u64) -> Option<String> {
     let name =
         |id: &str| format!("`{id}`{}", if below.contains(id) { "(통과 기준 미달)" } else { "" });
     let text = match verdict {
@@ -69,7 +70,8 @@ fn sentence(metric: &str, verdict: &Verdict, below: &BTreeSet<&str>) -> Option<S
             format!("견줄 수 있는 방법이 {} 하나뿐이라 순위를 매기지 않는다.", name(id))
         }
         Verdict::Winner { id, value, next, next_value, wins, samples } => {
-            let (first, second) = (amount(metric, *value), amount(metric, *next_value));
+            let (first, second) =
+                (amount(metric, *value, floor), amount(metric, *next_value, floor));
             let record = if wins == samples {
                 format!("{samples}판을 모두 이겼다.")
             } else {
@@ -92,7 +94,7 @@ fn sentence(metric: &str, verdict: &Verdict, below: &BTreeSet<&str>) -> Option<S
             format!(
                 "뚜렷한 1등이 없다. 값이 가장 앞선 {}({})도 {}보다 낫다고 확인하지 못했다.",
                 name(best),
-                amount(metric, *value),
+                amount(metric, *value, floor),
                 rivals.join(", ")
             )
         }
@@ -107,7 +109,8 @@ fn agreed(
     below: &BTreeSet<&str>,
     verdict: impl Fn(&Experiment) -> Verdict,
 ) -> Option<String> {
-    let newest = verdict(group.last()?);
+    let last = group.last()?;
+    let newest = verdict(last);
     if group.iter().any(|e| verdict(e).winner() != newest.winner()) {
         return Some(format!(
             "{}: 같은 환경의 실험 {}건에서 결과가 서로 달라 1등을 정하지 않는다.",
@@ -115,7 +118,7 @@ fn agreed(
             group.len()
         ));
     }
-    sentence(metric, &newest, below)
+    sentence(metric, &newest, below, last.environment.memory_floor_bytes)
 }
 
 fn bullets(out: &mut String, title: &str, lines: &[String]) {
@@ -223,6 +226,7 @@ fn table(out: &mut String, head: &[String], rows: &[Vec<String>]) {
 }
 
 fn correctness(definition: &Definition, experiment: &Experiment, out: &mut String) {
+    let env_floor = experiment.environment.memory_floor_bytes;
     let mut head = vec!["후보".to_string()];
     head.extend(definition.cases.iter().map(|c| c.id.clone()));
     let rows: Vec<Vec<String>> = experiment
@@ -247,7 +251,7 @@ fn correctness(definition: &Definition, experiment: &Experiment, out: &mut Strin
                                 cell,
                                 " · {} {}",
                                 label(metric),
-                                amount(metric, stats::median(values.into_values()))
+                                amount(metric, stats::median(values.into_values()), env_floor)
                             );
                         }
                     }
@@ -285,9 +289,9 @@ fn timings(definition: &Definition, experiment: &Experiment, out: &mut String) {
                     let middle = stats::median(values.values().copied());
                     format!(
                         "{} ({} ~ {})",
-                        amount(metric, middle),
-                        amount(metric, low),
-                        amount(metric, high)
+                        amount(metric, middle, experiment.environment.memory_floor_bytes),
+                        amount(metric, low, experiment.environment.memory_floor_bytes),
+                        amount(metric, high, experiment.environment.memory_floor_bytes)
                     )
                 }));
                 row
@@ -419,4 +423,15 @@ pub fn report(definition: &Definition, experiment: &Experiment) -> String {
         write!(out, "\n## 다시 해 보기\n\n```bash\n{checkout}efg run {}\n```\n", e.evaluation_id);
     out.push_str("\n## 검증 방법\n\n이 폴더에서 다음을 실행한다.\n\n```bash\nshasum -a 256 -c SHA256SUMS\n```\n");
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_at_the_runner_floor_is_only_an_upper_bound() {
+        assert_eq!(amount("peak_memory", 3_145_728.0, 3_145_728), "3.0MB 이하");
+        assert_eq!(amount("peak_memory", 9_437_184.0, 3_145_728), "9.0MB");
+    }
 }
