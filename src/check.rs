@@ -6,7 +6,7 @@ use crate::guide;
 use crate::judge;
 use crate::record::*;
 use crate::report;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -79,21 +79,19 @@ fn verify(dir: &Path, name: &str) -> Result<(Experiment, Vec<String>), String> {
     present.retain(|f| f != "SHA256SUMS" && !f.ends_with(".DS_Store"));
     let recorded = read(&dir.join("SHA256SUMS"))?;
     let actual = files::manifest(dir, &present)?;
-    let (recorded, actual): (BTreeSet<&str>, BTreeSet<&str>) =
-        (recorded.lines().collect(), actual.lines().collect());
-    for line in recorded.symmetric_difference(&actual) {
-        let file = line.split_once("  ").map_or(*line, |(_, f)| f);
-        let what = if !present.iter().any(|f| f == file) {
-            "파일이 없어졌다"
-        } else if recorded.iter().any(|l| l.ends_with(&format!("  {file}"))) {
-            "파일이 바뀌었다"
-        } else {
-            "SHA256SUMS에 없는 파일이다"
+    let by_file = |sums: &str| -> BTreeMap<String, String> {
+        let lines = sums.lines().map(|l| l.split_once("  ").unwrap_or((l, l)));
+        lines.map(|(hash, file)| (file.to_string(), hash.to_string())).collect()
+    };
+    let (recorded, actual) = (by_file(&recorded), by_file(&actual));
+    for file in recorded.keys().chain(actual.keys()).collect::<BTreeSet<_>>() {
+        let what = match (recorded.get(file), actual.get(file)) {
+            (before, now) if before == now => continue,
+            (_, None) => "파일이 없어졌다",
+            (None, _) => "SHA256SUMS에 없는 파일이다",
+            _ => "파일이 바뀌었다",
         };
-        let message = format!("{file}: {what}");
-        if !found.contains(&message) {
-            found.push(message);
-        }
+        found.push(format!("{file}: {what}"));
     }
 
     let experiment: Experiment = serde_json::from_str(&read(&dir.join("result.json"))?)

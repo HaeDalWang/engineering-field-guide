@@ -34,6 +34,8 @@ struct Session {
     visible: Vec<String>,
     expected: BTreeMap<String, Vec<u8>>,
     inputs: Vec<CaseInput>,
+    /// 만들고 있는 근거 폴더
+    record: PathBuf,
     /// 기록에서 지울 값과 대신 적을 말
     secrets: Vec<(String, String)>,
     runs: AtomicUsize,
@@ -92,6 +94,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
         visible,
         expected: BTreeMap::new(),
         inputs: Vec::new(),
+        record: root.join("evidence").join(format!(".{experiment_id}.tmp")),
         secrets,
         runs: AtomicUsize::new(0),
     };
@@ -106,6 +109,11 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
             candidates.iter().map(|c| format!("{}: {}", c.id, c.reasons.join(" "))).collect();
         return Err(format!("실행할 수 있는 후보가 없다.\n{}", reasons.join("\n")));
     }
+    // 끝까지 가지 못하면 이 폴더는 지워진다.
+    let evidence = root.join("evidence");
+    fs::create_dir_all(&evidence).map_err(|e| text_error(&evidence, e))?;
+    fs::create_dir(&session.record).map_err(|e| text_error(&session.record, e))?;
+    let _record = TempDir(session.record.clone());
     session.trials(&mut candidates)?;
     session.rounds(&mut candidates)?;
     session.verify_inputs("후보 중 하나")?;
@@ -135,7 +143,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
         metrics: d.metrics.clone(),
         candidates,
     };
-    session.write_evidence(root, &experiment, &answers, &destination)?;
+    session.write_evidence(&experiment, &answers, &destination)?;
     println!(
         "{}\n근거: {}",
         report::summary_of_one(&session.definition, &experiment),
@@ -338,11 +346,9 @@ impl Session {
     ) -> Result<(Outcome, judge::Verdict, Reported), String> {
         let dir = self.fresh_dir(&self.visible)?;
         let metrics = dir.0.join("metrics.json");
-        let out = self.work.join("out").join(raw_path(&candidate.id, &case.id, run_name, "out"));
-        let err = out.with_extension("err");
-        if let Some(parent) = out.parent() {
-            fs::create_dir_all(parent).map_err(|e| text_error(parent, e))?;
-        }
+        // 도는 동안은 작업 폴더에 쓴다. 컨테이너의 마운트한 폴더는 느려서 시간이 달라진다.
+        let out = dir.0.with_extension("out");
+        let err = dir.0.with_extension("err");
         let env = self.env(
             &dir.0,
             &[
@@ -362,6 +368,18 @@ impl Session {
         self.redact_file(&out, answer)?;
         self.redact_file(&err, b"")?;
         let verdict = judge::judge(case, answer, &out, outcome.exit_code, outcome.timed_out)?;
+        // 끝난 실행의 출력은 작업 폴더에 남기지 않는다(다음 후보가 읽거나 고친다). 맞은 판의 것은 버린다.
+        let keep = !run_name.starts_with("round") || !verdict.pass;
+        for (file, stream) in [(&out, "out"), (&err, "err")] {
+            if keep {
+                let target = self.record.join(raw_path(&candidate.id, &case.id, run_name, stream));
+                let parent = target.parent().unwrap_or(&self.record);
+                fs::create_dir_all(parent)
+                    .and_then(|()| fs::copy(file, &target))
+                    .map_err(|e| text_error(&target, e))?;
+            }
+            fs::remove_file(file).map_err(|e| text_error(file, e))?;
+        }
         Ok((outcome, verdict, self.reported(&metrics)))
     }
 
@@ -492,17 +510,7 @@ impl Session {
                         cpu_ms: o.cpu_ms,
                         peak_memory_bytes: o.peak_memory_bytes,
                     });
-                    if v.pass {
-                        // 맞은 판의 출력은 남기지 않는다.
-                        for stream in ["out", "err"] {
-                            let _ = fs::remove_file(self.work.join("out").join(raw_path(
-                                &candidate.id,
-                                &case.id,
-                                &name,
-                                stream,
-                            )));
-                        }
-                    } else {
+                    if !v.pass {
                         running.retain(|&i| i != index);
                     }
                 }
@@ -513,22 +521,17 @@ impl Session {
 
     fn write_evidence(
         &self,
-        root: &Path,
         experiment: &Experiment,
         answers: &BTreeMap<String, Vec<u8>>,
         destination: &Path,
     ) -> Result<(), String> {
-        let evidence = root.join("evidence");
-        fs::create_dir_all(&evidence).map_err(|e| text_error(&evidence, e))?;
-        let temp = TempDir(evidence.join(format!(".{}.tmp", experiment.experiment_id)));
-        fs::create_dir(&temp.0).map_err(|e| text_error(&temp.0, e))?;
         let write = |name: &str, body: &[u8]| {
-            let path = temp.0.join(name);
-            fs::create_dir_all(path.parent().unwrap_or(&temp.0))
+            let path = self.record.join(name);
+            fs::create_dir_all(path.parent().unwrap_or(&self.record))
                 .and_then(|()| fs::write(&path, body))
                 .map_err(|e| text_error(&path, e))
         };
-        let definition = temp.0.join("definition");
+        let definition = self.record.join("definition");
         files::copy(
             &self.work.join("snapshot"),
             &definition,
@@ -545,12 +548,10 @@ impl Session {
                 write(&format!("expected/{}.txt", case.id), answer)?;
             }
         }
-        let raw = self.work.join("out");
-        files::copy(&raw, &temp.0, &files::list(&raw)?)?;
         let json = serde_json::to_string_pretty(experiment).map_err(|e| e.to_string())?;
         write("result.json", format!("{json}\n").as_bytes())?;
         write("report.md", report::report(&self.definition, experiment).as_bytes())?;
-        let sums = files::manifest(&temp.0, &files::list(&temp.0)?)?;
+        let sums = files::manifest(&self.record, &files::list(&self.record)?)?;
         write("SHA256SUMS", sums.as_bytes())?;
         if exec::interrupted() {
             return Err("중단됐다.".into());
@@ -558,7 +559,7 @@ impl Session {
         if destination.exists() {
             return Err("같은 이름의 근거가 이미 있다. 덮어쓰지 않는다.".into());
         }
-        fs::rename(&temp.0, destination).map_err(|e| text_error(destination, e))
+        fs::rename(&self.record, destination).map_err(|e| text_error(destination, e))
     }
 }
 

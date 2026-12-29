@@ -12,7 +12,7 @@ pub const TIMED_METRICS: [&str; 3] = ["wall", "cpu", "peak_memory"];
 pub enum Verdict {
     Nobody,
     Single(String),
-    /// wins/samples는 가장 적게 이긴 상대와의 짝 수다. pass_rate에서는 쓰지 않는다.
+    /// wins/samples는 가장 적게 이긴 상대와의 짝 수다.
     Winner {
         id: String,
         value: f64,
@@ -21,6 +21,8 @@ pub enum Verdict {
         wins: usize,
         samples: usize,
     },
+    /// pass_rate에서 다른 모두보다 정답률이 높은 후보
+    Higher(String),
     TooFew,
     TooShort,
     Unclear {
@@ -33,7 +35,7 @@ pub enum Verdict {
 impl Verdict {
     pub fn winner(&self) -> Option<&str> {
         match self {
-            Verdict::Winner { id, .. } => Some(id),
+            Verdict::Winner { id, .. } | Verdict::Higher(id) => Some(id),
             _ => None,
         }
     }
@@ -44,17 +46,11 @@ pub type Samples = BTreeMap<(String, u32), f64>;
 
 /// 낮을수록 좋은 항목. 시간을 재는 판이 없으면 후보가 보고한 값도 견준다.
 pub fn paired_metrics(definition: &Definition) -> Vec<&str> {
-    let names = definition.metrics.iter().map(|m| m.name.as_str());
-    let by_rounds = definition.protocol.rounds > 0;
-    names
-        .filter(|n| {
-            if by_rounds {
-                TIMED_METRICS.contains(n)
-            } else {
-                !["correct", "pass_rate"].contains(n)
-            }
-        })
-        .collect()
+    let wanted = |n: &&str| match definition.protocol.rounds {
+        0 => !["correct", "pass_rate"].contains(n),
+        _ => TIMED_METRICS.contains(n),
+    };
+    definition.metrics.iter().map(|m| m.name.as_str()).filter(wanted).collect()
 }
 
 pub fn metric_value(metric: &str, wall_ms: f64, cpu_ms: f64, peak_memory_bytes: u64) -> f64 {
@@ -98,10 +94,6 @@ pub fn median(values: impl IntoIterator<Item = f64>) -> f64 {
     }
 }
 
-fn median_of(samples: &Samples) -> f64 {
-    median(samples.values().copied())
-}
-
 fn too_short(metric: &str, value: f64) -> bool {
     (metric == "wall" || metric == "cpu") && value < MIN_TIME_MS
 }
@@ -116,41 +108,79 @@ pub fn sign_p(n: usize, w: usize) -> f64 {
     (2.0 * sum).min(1.0)
 }
 
-/// 같은 열쇠끼리 (a가 낮은 횟수, 짝 수, 짝만 모은 두 중앙값이 비교할 만한가)
-fn pairs(metric: &str, a: &Samples, b: &Samples) -> (usize, usize, bool) {
-    let shared: Vec<(f64, f64)> =
-        a.iter().filter_map(|(key, &x)| Some((x, *b.get(key)?))).collect();
-    let wins = shared.iter().filter(|(x, y)| x < y).count();
-    let long_enough = !too_short(metric, median(shared.iter().map(|p| p.0)))
-        && !too_short(metric, median(shared.iter().map(|p| p.1)));
-    (wins, shared.len(), shared.len() >= MIN_SAMPLES && long_enough)
+/// 문장의 중앙값, 순위, 전적, L3 판정이 모두 쓰는 값. 남은 후보 모두에게 값이 있는 (케이스, 번호)만 남긴다.
+/// case가 있으면 그 케이스의 시간 재는 판(통과한 후보만), 없으면 모든 케이스의 맞은 시행이다.
+fn compared<'a>(
+    candidates: &'a [CandidateRecord],
+    floor: f64,
+    case: Option<&str>,
+    metric: &str,
+    allowed: &BTreeSet<String>,
+) -> Vec<(&'a str, Vec<f64>)> {
+    let all: Vec<(&str, Samples)> = candidates
+        .iter()
+        .filter_map(|c| {
+            let values = match case {
+                None => correct_trials(c, None, metric),
+                Some(case) if c.status == Status::Passed && allowed.contains(&c.id) => {
+                    rounds(c, case, metric)
+                }
+                Some(_) => return None,
+            };
+            (!values.is_empty()).then_some((c.id.as_str(), values))
+        })
+        .collect();
+    let mut keys: Vec<_> = all.first().map_or_else(Vec::new, |f| f.1.keys().collect());
+    keys.retain(|key| all.iter().all(|(_, values)| values.contains_key(*key)));
+    // 바닥값 이하의 메모리는 상한일 뿐이라 바닥값으로 올린다. 그런 값끼리는 비긴다.
+    all.iter()
+        .map(|(id, values)| (*id, keys.iter().map(|&k| values[k].max(floor)).collect()))
+        .collect()
+}
+
+/// 메모리가 아니면 바닥값이 없다.
+fn floor_of(experiment: &Experiment, metric: &str) -> f64 {
+    match metric {
+        "peak_memory" => experiment.environment.memory_floor_bytes as f64,
+        _ => f64::NEG_INFINITY,
+    }
+}
+
+fn median_of(values: &[f64]) -> f64 {
+    median(values.iter().copied())
+}
+
+/// 두 중앙값이 모두 바닥값이면 잰 것이 아니다.
+fn comparable(metric: &str, floor: f64, a: &[f64], b: &[f64]) -> bool {
+    let (x, y) = (median_of(a), median_of(b));
+    a.len() >= MIN_SAMPLES && !too_short(metric, x) && !too_short(metric, y) && x.max(y) > floor
 }
 
 /// a가 b를 이기면 (이긴 횟수, 짝 수)
-fn beats(metric: &str, a: &Samples, b: &Samples) -> Option<(usize, usize)> {
-    let (wins, n, comparable) = pairs(metric, a, b);
-    (comparable && wins * 2 > n && sign_p(n, wins) < 0.01).then_some((wins, n))
+fn beats(metric: &str, floor: f64, a: &[f64], b: &[f64]) -> Option<(usize, usize)> {
+    let (wins, n) = (a.iter().zip(b).filter(|(x, y)| x < y).count(), a.len());
+    (comparable(metric, floor, a, b) && wins * 2 > n && sign_p(n, wins) < 0.01).then_some((wins, n))
 }
 
-fn best_of(metric: &str, mut entries: Vec<(&str, Samples)>) -> Verdict {
+fn best_of(metric: &str, floor: f64, mut entries: Vec<(&str, Vec<f64>)>) -> Verdict {
     entries.sort_by(|a, b| median_of(&a.1).total_cmp(&median_of(&b.1)));
     match &entries[..] {
         [] => return Verdict::Nobody,
         [only] => return Verdict::Single(only.0.into()),
+        [first, ..] if first.1.len() < MIN_SAMPLES => return Verdict::TooFew,
         _ => {}
     }
-    for (id, samples) in &entries {
+    for (id, values) in &entries {
         let others = entries.iter().filter(|(other, _)| other != id);
         let duels: Option<Vec<(usize, usize)>> =
-            others.clone().map(|(_, b)| beats(metric, samples, b)).collect();
+            others.clone().map(|(_, b)| beats(metric, floor, values, b)).collect();
         // 가장 아슬아슬했던 상대의 전적을 적는다.
-        if let Some(&(wins, n)) =
-            duels.as_ref().and_then(|d| d.iter().min_by(|a, b| (a.0 * b.1).cmp(&(b.0 * a.1))))
+        if let Some(&(wins, n)) = duels.as_ref().and_then(|d| d.iter().min_by_key(|d| d.0))
             && let Some(next) = others.clone().next()
         {
             return Verdict::Winner {
                 id: (*id).into(),
-                value: median_of(samples),
+                value: median_of(values),
                 next: next.0.into(),
                 next_value: median_of(&next.1),
                 wins,
@@ -159,38 +189,27 @@ fn best_of(metric: &str, mut entries: Vec<(&str, Samples)>) -> Verdict {
         }
     }
     let best = &entries[0];
-    if entries.iter().all(|e| e.1.len() < MIN_SAMPLES) {
-        Verdict::TooFew
-    } else if too_short(metric, median_of(&best.1)) {
+    if too_short(metric, median_of(&best.1)) {
         Verdict::TooShort
     } else {
         let rivals = entries[1..]
             .iter()
-            .filter(|r| beats(metric, &best.1, &r.1).is_none())
+            .filter(|r| beats(metric, floor, &best.1, &r.1).is_none())
             .map(|r| r.0.into())
             .collect();
         Verdict::Unclear { best: best.0.into(), value: median_of(&best.1), rivals }
     }
 }
 
-pub fn timed(
+/// 시간을 재는 판이 없으면(case 없음) 맞게 답한 시행끼리라 탈락한 후보도 견준다.
+pub fn compare(
     experiment: &Experiment,
-    case: &str,
+    case: Option<&str>,
     metric: &str,
     allowed: &BTreeSet<String>,
 ) -> Verdict {
-    let passed = experiment
-        .candidates
-        .iter()
-        .filter(|c| c.status == Status::Passed && allowed.contains(&c.id));
-    best_of(metric, passed.map(|c| (c.id.as_str(), rounds(c, case, metric))).collect())
-}
-
-/// 시간을 재는 판이 없을 때: 양쪽 다 맞게 답한 시행끼리 견준다. 틀린 답은 짝에서 빠지므로 탈락한 후보도 견준다.
-pub fn pooled(experiment: &Experiment, metric: &str) -> Verdict {
-    let entries =
-        experiment.candidates.iter().map(|c| (c.id.as_str(), correct_trials(c, None, metric)));
-    best_of(metric, entries.filter(|(_, samples)| !samples.is_empty()).collect())
+    let floor = floor_of(experiment, metric);
+    best_of(metric, floor, compared(&experiment.candidates, floor, case, metric, allowed))
 }
 
 /// 모든 케이스를 합친 (통과 수, 시행 수)
@@ -225,15 +244,7 @@ pub fn pass_rate(experiment: &Experiment, allowed: &BTreeSet<String>) -> Verdict
             let rivals: Vec<String> =
                 rest.iter().filter(|r| !higher_rate(best.1, r.1)).map(|r| r.0.into()).collect();
             if rivals.is_empty() {
-                let (next, next_value) = (rest[0].0.into(), rate(&rest[0]));
-                Verdict::Winner {
-                    id: best.0.into(),
-                    value: rate(best),
-                    next,
-                    next_value,
-                    wins: 0,
-                    samples: 0,
-                }
+                Verdict::Higher(best.0.into())
             } else {
                 Verdict::Unclear { best: best.0.into(), value: rate(best), rivals }
             }
@@ -242,38 +253,30 @@ pub fn pass_rate(experiment: &Experiment, allowed: &BTreeSet<String>) -> Verdict
 }
 
 /// page의 후보와 다른 후보 사이에 실제로 잰 비교가 있는가. L3의 조건이다.
-pub fn measured(definition: &Definition, experiment: &Experiment, page: &BTreeSet<String>) -> bool {
-    let mine = experiment
-        .candidates
-        .iter()
-        .filter(|c| page.contains(&c.id) && c.status != Status::Unavailable);
-    mine.into_iter().any(|a| {
-        experiment
-            .candidates
-            .iter()
-            .filter(|b| b.id != a.id && b.status != Status::Unavailable)
-            .any(|b| {
-                let by_rate = definition.lists("pass_rate")
-                    && pass_counts(a).1 >= MIN_SAMPLES as u64
-                    && pass_counts(b).1 >= MIN_SAMPLES as u64;
-                let by_value = paired_metrics(definition).into_iter().any(|metric| {
-                    let comparable = |x: Samples, y: Samples| pairs(metric, &x, &y).2;
-                    if definition.protocol.rounds == 0 {
-                        return comparable(
-                            correct_trials(a, None, metric),
-                            correct_trials(b, None, metric),
-                        );
-                    }
-                    let mut timed = definition.cases.iter().filter(|c| c.timed);
-                    a.status == Status::Passed
-                        && b.status == Status::Passed
-                        && timed.any(|case| {
-                            comparable(rounds(a, &case.id, metric), rounds(b, &case.id, metric))
-                        })
-                });
-                by_rate || by_value
+/// allowed는 문장을 쓸 때와 같은 집합이다.
+pub fn measured(
+    definition: &Definition,
+    experiment: &Experiment,
+    allowed: &BTreeSet<String>,
+    page: &BTreeSet<String>,
+) -> bool {
+    let ran = experiment.candidates.iter().filter(|c| pass_counts(c).1 >= MIN_SAMPLES as u64);
+    let by_rate = definition.lists("pass_rate")
+        && ran.clone().count() >= 2
+        && ran.clone().any(|c| page.contains(&c.id));
+    let timed = definition.cases.iter().filter(|c| c.timed).map(|c| Some(c.id.as_str()));
+    let cases: Vec<Option<&str>> =
+        if definition.protocol.rounds == 0 { vec![None] } else { timed.collect() };
+    by_rate
+        || paired_metrics(definition).into_iter().any(|metric| {
+            let floor = floor_of(experiment, metric);
+            cases.iter().any(|&case| {
+                let set = compared(&experiment.candidates, floor, case, metric, allowed);
+                set.iter().filter(|a| page.contains(a.0)).any(|a| {
+                    set.iter().any(|b| b.0 != a.0 && comparable(metric, floor, &a.1, &b.1))
+                })
             })
-    })
+        })
 }
 
 /// 2x2 표의 양측 Fisher 정확 검정. a/an 과 b/bn 은 통과 수와 시행 수.
@@ -294,6 +297,7 @@ pub fn fisher(a: u64, an: u64, b: u64, bn: u64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn sign_test_values() {
@@ -306,6 +310,27 @@ mod tests {
             assert!((sign_p(n, w) - p).abs() < 1e-12, "{w}/{n}");
         }
         assert_eq!(sign_p(10, 0), 1.0);
+    }
+
+    #[test]
+    fn memory_at_the_floor_is_not_measured() {
+        let verdict = |a: u64, b: [usize; 2]| {
+            let both = [("a", [a; 2]), ("b", b.map(|v| v as u64))].map(|(id, v)| -> CandidateRecord {
+                let round = |n: usize| json!({"case": "a", "round": n, "correct": true, "exit_code": 0,
+                    "timed_out": false, "wall_ms": 0, "cpu_ms": 0, "peak_memory_bytes": v[n % 2]});
+                serde_json::from_value(json!({"id": id, "tools": [], "command": "", "trials": [],
+                    "status": "passed", "reasons": [], "rounds": (1..=10).map(round).collect::<Vec<_>>()}))
+                .unwrap()
+            });
+            let allowed = ["a", "b"].map(String::from).into();
+            let set = compared(&both, 3000.0, Some("a"), "peak_memory", &allowed);
+            let measured = comparable("peak_memory", 3000.0, &set[0].1, &set[1].1);
+            (best_of("peak_memory", 3000.0, set).winner().map(String::from), measured)
+        };
+        assert_eq!(verdict(1000, [2000, 2000]), (None, false));
+        assert_eq!(verdict(1000, [5000, 5000]), (Some("a".into()), true));
+        // 바닥값 아래에서 앞선 판은 이긴 판이 아니다.
+        assert_eq!(verdict(1000, [2000, 5000]), (None, true));
     }
 
     #[test]

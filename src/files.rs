@@ -106,17 +106,10 @@ mod tests {
     #[test]
     fn tree_hash_equals_shell_pipeline() {
         let dir = std::env::temp_dir().join(format!("efg-hash-{}", std::process::id()));
-        for (name, body) in [
-            ("b.txt", "b"),
-            ("a/z", "zz"),
-            ("a-b", ""),
-            (".hidden", "h"),
-            ("Z", "upper"),
-            ("sp ace/한글", "k"),
-        ] {
+        for name in "b.txt,a/z,a-b,.hidden,Z,sp ace/한글".split(',') {
             let path = dir.join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, body).unwrap();
+            fs::write(path, name).unwrap();
         }
         let pipeline = r"find . -type f | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256";
         let shell = std::process::Command::new("bash")

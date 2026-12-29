@@ -188,7 +188,7 @@ fn grade(
                 missing.push("L3: 정의에 limitations를 적어야 한다".into());
             }
             let pool = if committed.is_empty() { counted.iter().collect() } else { committed };
-            if !pool.iter().any(|e| stats::measured(&definition, e, &mine)) {
+            if !pool.iter().any(|e| stats::measured(&definition, e, &passing, &mine)) {
                 missing.push(
                     "L3: 다른 후보와 실제로 잰 비교(10판 이상 또는 시행 10번 이상)가 있어야 한다"
                         .into(),

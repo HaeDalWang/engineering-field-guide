@@ -649,3 +649,50 @@ fn accuracy_line_shows_counts_and_whether_they_differ() {
         "{report}"
     );
 }
+
+#[test]
+fn sentence_numbers_come_from_runs_every_method_answered() {
+    let repo = Repo::new();
+    let say = |tokens: &str| {
+        format!("cat \"$INPUT/f\"; echo \"{{\\\"tokens\\\": {tokens}}}\" >\"$METRICS\"")
+    };
+    let a = leak(say("$([ \"$(cat \"$INPUT/f\")\" = cheap ] && echo 10 || echo 9000)"));
+    let b = leak(format!(
+        "if [ \"$(cat \"$INPUT/f\")\" = cheap ]; then {}; else echo no; fi",
+        say("50")
+    ));
+    repo.define(&Eval {
+        trials: 10,
+        metrics: &["tokens"],
+        cases: ["cheap", "dear", "costly"]
+            .map(|id| (id, "match", false, id, leak(format!("{id}\n"))))
+            .to_vec(),
+        candidates: vec![("a", a), ("b", b)],
+        ..Eval::default()
+    });
+    repo.commit();
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    let expected = "`tokens`: 값이 가장 낮은 방법은 `a`(10), 다음은 `b`(통과 기준 미달)(50). 10판을 모두 이겼다.";
+    assert!(report.contains(expected), "{report}");
+    assert_eq!(repo.fixed_level(), "L3");
+}
+
+#[test]
+fn no_answer_of_another_run_is_in_the_work_directory() {
+    let repo = Repo::new();
+    // 입력과 정답이 같은 글자다. 작업 폴더 전체에서 입력 파일 말고는 없어야 한다.
+    let look = "found=$(grep -rl \"$(cat \"$INPUT/f\")\" \"$INPUT/../../..\" | grep -v '/input/f$')\n\
+                [ -z \"$found\" ] && cat \"$INPUT/f\" || echo \"$found\"";
+    repo.define(&Eval {
+        rounds: 2,
+        cases: vec![("a", "match", true, "xyzzy-answer", "xyzzy-answer\n")],
+        ..with(vec![
+            ("good", "cat \"$INPUT/f\""),
+            ("look", look),
+            ("bad", "cat \"$INPUT/f\"; echo more"),
+        ])
+    });
+    let e = repo.run();
+    assert_eq!(repo.candidate(&e, "look")["status"], "passed");
+    assert!(repo.read(&format!("{e}/raw/good/a.1.out")).contains("xyzzy"));
+}

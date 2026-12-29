@@ -36,15 +36,11 @@ fn time(ms: f64) -> String {
 }
 
 fn memory(bytes: f64) -> String {
-    let (value, unit) = match bytes / 1_073_741_824.0 {
-        gb if gb >= 1.0 => (gb, "GB"),
-        _ => (bytes / 1_048_576.0, "MB"),
-    };
-    if unit == "GB" && value.fract() == 0.0 {
-        format!("{value:.0}{unit}")
-    } else {
-        format!("{value:.1}{unit}")
+    let gb = bytes / 1_073_741_824.0;
+    if gb < 1.0 {
+        return format!("{:.1}MB", bytes / 1_048_576.0);
     }
+    if gb.fract() == 0.0 { format!("{gb:.0}GB") } else { format!("{gb:.1}GB") }
 }
 
 /// 정수는 세 자리마다 쉼표를 넣는다.
@@ -87,7 +83,7 @@ fn sentence(metric: &str, verdict: &Verdict, below: &BTreeSet<&str>, floor: u64)
     let name =
         |id: &str| format!("`{id}`{}", if below.contains(id) { "(통과 기준 미달)" } else { "" });
     let text = match verdict {
-        Verdict::Nobody => return None,
+        Verdict::Nobody | Verdict::Higher(_) => return None,
         Verdict::Single(id) => {
             format!("견줄 수 있는 방법이 {} 하나뿐이라 순위를 매기지 않는다.", name(id))
         }
@@ -164,7 +160,7 @@ fn accuracy(group: &[&Experiment], allowed: &BTreeSet<String>) -> Option<String>
         format!("같은 환경의 실험 {}건에서 결과가 서로 달라 1등을 정하지 않는다.", group.len())
     } else {
         match verdict {
-            Verdict::Winner { id, .. } => {
+            Verdict::Higher(id) => {
                 format!("`{id}`의 정답률이 더 높고, 우연으로 보기 어려운 차이다(p < 0.05).")
             }
             Verdict::Unclear { rivals, .. } if rivals.len() + 1 == counts.len() => {
@@ -175,7 +171,7 @@ fn accuracy(group: &[&Experiment], allowed: &BTreeSet<String>) -> Option<String>
             }
             Verdict::TooFew => "10번보다 적게 실행해서 비교하지 않는다.".into(),
             Verdict::Nobody => "통과 기준을 채운 방법이 없어 1등을 정하지 않는다.".into(),
-            Verdict::Single(_) | Verdict::TooShort => String::new(),
+            Verdict::Winner { .. } | Verdict::Single(_) | Verdict::TooShort => String::new(),
         }
     };
     Some(format!("정답률: {}. {tail}", counts.join(", ")).trim_end().to_string())
@@ -220,13 +216,17 @@ pub fn summary(
         if definition.protocol.rounds == 0 {
             let lines: Vec<String> = metrics
                 .iter()
-                .filter_map(|m| agreed(m, group, &below, |e| stats::pooled(e, m)))
+                .filter_map(|m| agreed(m, group, &below, |e| stats::compare(e, None, m, allowed)))
                 .collect();
-            bullets(&mut out, "맞게 답한 실행끼리 짝지어 비교했다(모든 상황을 합침)", &lines);
+            bullets(
+                &mut out,
+                "모든 방법이 맞게 답한 실행만 짝지어 비교했다(모든 상황을 합침)",
+                &lines,
+            );
         } else {
             for case in definition.cases.iter().filter(|c| c.timed) {
                 let verdict =
-                    |m| agreed(m, group, &below, |e| stats::timed(e, &case.id, m, allowed));
+                    |m| agreed(m, group, &below, |e| stats::compare(e, Some(&case.id), m, allowed));
                 bullets(
                     &mut out,
                     &case.about,
@@ -349,12 +349,8 @@ fn timings(definition: &Definition, experiment: &Experiment, out: &mut String) {
                     let low = values.values().copied().fold(f64::INFINITY, f64::min);
                     let high = values.values().copied().fold(0.0, f64::max);
                     let middle = stats::median(values.values().copied());
-                    format!(
-                        "{} ({} ~ {})",
-                        amount(metric, middle, experiment.environment.memory_floor_bytes),
-                        amount(metric, low, experiment.environment.memory_floor_bytes),
-                        amount(metric, high, experiment.environment.memory_floor_bytes)
-                    )
+                    let show = |v| amount(metric, v, experiment.environment.memory_floor_bytes);
+                    format!("{} ({} ~ {})", show(middle), show(low), show(high))
                 }));
                 row
             })
