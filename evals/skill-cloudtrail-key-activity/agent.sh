@@ -12,11 +12,12 @@ if [ "$1" = with-skill ]; then
   cp -R skill "$work/.claude/skills/cloudtrail-key-activity"
 fi
 prompt=$(sed -e "s|{INPUT}|$INPUT|" -e "s|{KEY}|$KEY|" prompt.md)
-# 홈 폴더와 이 폴더(정답을 만드는 스크립트가 있다)는 못 읽고, 로그 폴더는 읽기만 하고, 네트워크는 못 쓴다.
-settings=$(jq -n --arg here "$here" --arg input "$INPUT" '{
+# 홈 폴더와 efg의 작업 폴더(정답을 만드는 스크립트와 다른 실행의 답이 있다)는 못 읽는다.
+# 로그 폴더는 읽기만 하고, 네트워크는 못 쓴다.
+settings=$(jq -n --arg work "${INPUT%/data/*}" --arg input "$INPUT" '{
   permissions: {allow: ["Read(/\($input)/**)"]},
   sandbox: {enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    filesystem: {denyRead: ["~/", $here], denyWrite: [$input]}}}')
+    filesystem: {denyRead: ["~/", $work], allowRead: [$input], denyWrite: [$input]}}}')
 
 cd "$work"
 # 임시 폴더를 실행마다 따로 둔다. 같이 쓰면 다른 실행이 남긴 답을 볼 수 있다.
