@@ -69,7 +69,8 @@ pub struct CandidateRecord {
     pub tools: Vec<Tool>,
     pub command: String,
     pub status: Status,
-    pub reason: String,
+    /// 틀린 상황마다 하나. 실행하지 못했으면 없는 도구마다 하나.
+    pub reasons: Vec<String>,
     pub trials: Vec<Trial>,
     pub rounds: Vec<Round>,
 }

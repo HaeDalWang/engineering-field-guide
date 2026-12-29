@@ -19,27 +19,19 @@ const USAGE: &str = "사용법:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let command = match args[..] {
-        ["run", id] if def::is_id(id) => Command::Run(id),
-        ["check"] => Command::Check(false),
-        ["check", "--fix"] => Command::Check(true),
-        _ => return fail(USAGE),
-    };
+    if !matches!(args[..], ["run", _] | ["check"] | ["check", "--fix"])
+        || matches!(args[..], ["run", id] if !def::is_id(id))
+    {
+        return fail(USAGE);
+    }
     let Some(root) = find_root() else {
         return fail("evals/ 폴더가 있는 상위 폴더를 찾지 못했다.");
     };
-    let outcome = match command {
-        Command::Run(id) => run::run(&root, id).map(|()| ExitCode::SUCCESS),
-        Command::Check(fix) => {
-            check::check(&root, fix).map(|clean| ExitCode::from(u8::from(!clean)))
-        }
+    let outcome = match args[..] {
+        ["run", id] => run::run(&root, id).map(|()| ExitCode::SUCCESS),
+        _ => check::check(&root, args.len() == 2).map(|clean| ExitCode::from(u8::from(!clean))),
     };
     outcome.unwrap_or_else(|message| fail(&message))
-}
-
-enum Command<'a> {
-    Run(&'a str),
-    Check(bool),
 }
 
 fn fail(message: &str) -> ExitCode {

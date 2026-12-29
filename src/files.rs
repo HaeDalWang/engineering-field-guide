@@ -2,7 +2,6 @@
 
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub fn text_error(path: &Path, error: std::io::Error) -> String {
@@ -78,18 +77,8 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-// 조금씩 읽는다. 실행기가 커지면 Linux에서 후보의 최대 메모리가 부풀려진다.
 pub fn hash_file(path: &Path) -> Result<String, String> {
-    let mut file = fs::File::open(path).map_err(|e| text_error(path, e))?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0u8; 65536];
-    loop {
-        let n = file.read(&mut buffer).map_err(|e| text_error(path, e))?;
-        if n == 0 {
-            return Ok(hex(&hasher.finalize()));
-        }
-        hasher.update(&buffer[..n]);
-    }
+    Ok(hex(&Sha256::digest(fs::read(path).map_err(|e| text_error(path, e))?)))
 }
 
 /// `shasum -a 256` 형식의 목록.

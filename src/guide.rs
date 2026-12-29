@@ -1,6 +1,6 @@
 //! guide/ 의 글이 근거와 맞는지 본다.
 
-use crate::check::{Evidence, Problems};
+use crate::check::Problems;
 use crate::def::{self, Definition};
 use crate::files;
 use crate::record::{Experiment, Status};
@@ -11,47 +11,12 @@ use std::fs;
 use std::path::Path;
 
 const LEVEL_NAMES: [&str; 4] = ["조사만 함", "실행 확인", "문제 해결 확인", "비교 평가됨"];
-const RECIPE_HEADINGS: [&str; 9] = [
-    "문제",
-    "전제 조건",
-    "입력",
-    "기대 출력",
-    "실행 순서",
-    "검증 방법",
-    "실패 조건",
-    "근거",
-    "알려진 한계",
-];
-const KOREAN_CLAIMS: [&str; 12] = [
-    "빠르",
-    "빠른",
-    "빨라",
-    "빨리",
-    "느리",
-    "느린",
-    "최고",
-    "최적",
-    "추천",
-    "권장",
-    "우수",
-    "효율적",
-];
-const WHOLE_WORDS: [&str; 14] = [
-    "l0",
-    "l1",
-    "l2",
-    "l3",
-    "faster",
-    "fastest",
-    "slower",
-    "slowest",
-    "better",
-    "best",
-    "superior",
-    "outperform",
-    "recommend",
-    "efficient",
-];
+// 쉼표나 공백으로 나눈 목록
+const RECIPE_HEADINGS: &str =
+    "문제,전제 조건,입력,기대 출력,실행 순서,검증 방법,실패 조건,근거,알려진 한계";
+const KOREAN_CLAIMS: &str = "빠르 빠른 빨라 빨리 느리 느린 최고 최적 추천 권장 우수 효율적";
+const WHOLE_WORDS: &str =
+    "l0 l1 l2 l3 faster fastest slower slowest better best superior outperform recommend efficient";
 
 #[derive(Default)]
 struct Page {
@@ -62,65 +27,58 @@ struct Page {
     fences: Vec<(usize, Vec<String>)>,
     /// 근거 블록, 코드 블록 밖의 줄
     prose: Vec<(usize, String)>,
+    /// 코드를 적은 모양이 틀린 줄
+    misplaced: Vec<(usize, &'static str)>,
 }
 
-/// ``` 또는 ~~~ 로 시작하면 (문자, 개수).
-fn fence_mark(line: &str) -> Option<(char, usize)> {
+/// ``` 또는 ~~~ 로 시작하면 그 표시.
+fn fence_mark(line: &str) -> Option<&str> {
     let mark = line.chars().next().filter(|c| *c == '`' || *c == '~')?;
     let length = line.chars().take_while(|c| *c == mark).count();
     // ```a``` 처럼 뒤에 백틱이 또 있으면 코드 블록이 아니라 글 속 코드다.
-    (length >= 3 && !(mark == '`' && line[length..].contains('`'))).then_some((mark, length))
+    (length >= 3 && !(mark == '`' && line[length..].contains('`'))).then(|| &line[..length])
 }
 
-fn unquote(mut line: &str) -> &str {
-    while let Some(rest) = line.trim_start().strip_prefix('>') {
-        line = rest.strip_prefix(' ').unwrap_or(rest);
-    }
-    line
-}
-
+/// 코드 블록은 줄 맨 앞에서 열고 닫는 것만 받는다.
 fn parse(text: &str) -> Page {
     let mut page = Page::default();
-    // (문자, 개수, 들여쓰기, 인용문 안인가)
-    let mut open: Option<(char, usize, usize, bool)> = None;
-    let mut in_block = false;
+    let mut open: Option<&str> = None;
+    let (mut in_block, mut gap) = (false, true);
     for (number, line) in text.lines().enumerate() {
         let trimmed = line.trim();
-        if let Some((mark, length, indent, quoted)) = open {
-            // 인용문 밖의 코드에서 줄 앞의 >는 명령의 일부다.
-            let inner = if quoted { unquote(line) } else { line };
-            let closing = inner.trim();
-            let spaces = inner.len() - inner.trim_start_matches(' ').len();
-            // 더 깊이 들여 쓴 ```는 화면에서 닫는 줄이 아니라 코드 내용이다.
-            if closing.len() >= length && closing.chars().all(|c| c == mark) && spaces <= indent + 3
-            {
-                open = None;
+        // 빈 줄이나 제목 바로 뒤의 들여 쓴 줄은 화면에서 코드 블록이 된다.
+        let after_gap = std::mem::replace(&mut gap, trimmed.is_empty() || line.starts_with('#'));
+        if let Some(mark) = open {
+            let end = line.trim_end();
+            if end.starts_with(mark) && end.chars().all(|c| mark.starts_with(c)) {
+                (open, gap) = (None, true);
             } else if let Some((_, body)) = page.fences.last_mut() {
-                body.push(inner[spaces.min(indent)..].to_string());
+                body.push(line.to_string());
             }
         } else if trimmed == "<!-- /efg -->" {
             page.closes.push(number);
-            in_block = false;
+            (in_block, gap) = (false, true);
         } else if trimmed.starts_with("<!-- efg") {
             page.opens.push((number, trimmed.to_string()));
             in_block = true;
         } else if !in_block {
-            let inner = unquote(line);
-            let start = inner.trim_start();
-            // 목록 안의 코드 블록("- ```")도 코드 블록이다.
-            let start =
-                start.strip_prefix("- ").or_else(|| start.strip_prefix("* ")).unwrap_or(start);
-            if let Some((mark, length)) = fence_mark(start) {
-                open = Some((
-                    mark,
-                    length,
-                    inner.len() - start.len(),
-                    line.trim_start().starts_with('>'),
-                ));
+            if let Some(mark) = fence_mark(line) {
+                open = Some(mark);
                 page.fences.push((number, Vec::new()));
-            } else {
-                page.prose.push((number, line.to_string()));
+                continue;
             }
+            // 인용문이나 목록 안에서 여는 코드 블록
+            let bare =
+                line.trim_start_matches(|c: char| c.is_ascii_digit() || " \t>-*+.)".contains(c));
+            if fence_mark(bare).is_some() {
+                page.misplaced.push((number, "코드 블록은 줄 맨 앞에서 ``` 로 연다"));
+            } else if after_gap
+                && !trimmed.is_empty()
+                && (line.starts_with("    ") || line.starts_with('\t'))
+            {
+                page.misplaced.push((number, "코드는 ``` 블록으로 적는다"));
+            }
+            page.prose.push((number, line.to_string()));
         }
     }
     page
@@ -128,45 +86,22 @@ fn parse(text: &str) -> Page {
 
 /// 글 속 코드(`...`)와 링크 주소를 뺀다.
 fn plain(line: &str) -> String {
-    let mut out = String::new();
-    let mut rest = line;
-    while let Some(start) = rest.find('`') {
-        let ticks = rest[start..].len() - rest[start..].trim_start_matches('`').len();
-        let after = &rest[start + ticks..];
-        let mut close = None;
-        let mut from = 0;
-        while let Some(at) = after[from..].find('`').map(|i| from + i) {
-            let run = after[at..].len() - after[at..].trim_start_matches('`').len();
-            if run == ticks {
-                close = Some(at);
-                break;
-            }
-            from = at + run;
-        }
-        out.push_str(&rest[..start]);
-        out.push(' ');
-        match close {
-            Some(at) => rest = &after[at + ticks..],
-            None => rest = after,
-        }
-    }
-    out.push_str(rest);
-    while let Some(start) = out.find("http://").or_else(|| out.find("https://")) {
-        let end = out[start..]
-            .find(|c: char| !c.is_ascii_graphic() || ")>]\"".contains(c))
-            .map_or(out.len(), |i| start + i);
-        out.replace_range(start..end, " ");
-    }
-    out
+    let parts: Vec<&str> = line.split('`').collect();
+    // 짝 없는 백틱은 화면에 글자로 남으므로 그 줄은 통째로 본다.
+    let text = if parts.len() % 2 == 1 {
+        parts.into_iter().step_by(2).collect::<Vec<_>>().join(" ")
+    } else {
+        line.to_string()
+    };
+    text.split_whitespace().filter(|w| !w.starts_with("http")).collect::<Vec<_>>().join(" ")
 }
 
 fn claims(line: &str) -> Vec<String> {
     let text = plain(line).to_lowercase();
     let words: BTreeSet<&str> = text.split(|c: char| !c.is_ascii_alphanumeric()).collect();
-    let mut found: Vec<String> =
-        WHOLE_WORDS.iter().filter(|w| words.contains(*w)).map(|w| w.to_string()).collect();
-    found.extend(KOREAN_CLAIMS.iter().filter(|w| text.contains(*w)).map(|w| w.to_string()));
-    found
+    let whole = WHOLE_WORDS.split(' ').filter(|w| words.contains(w));
+    let inside = KOREAN_CLAIMS.split(' ').filter(|w| text.contains(w));
+    whole.chain(inside).map(String::from).collect()
 }
 
 /// 앞뒤 빈 줄과 줄 끝 공백을 없애고, 줄 단위로만 맞도록 앞뒤에 줄바꿈을 붙인다.
@@ -181,6 +116,7 @@ fn contains(text: &str, code: &str) -> bool {
     normalize(text.lines()).contains(code)
 }
 
+#[derive(Default)]
 struct Grade {
     level: usize,
     missing: Vec<String>,
@@ -189,13 +125,15 @@ struct Grade {
     block: String,
     definition: Option<Definition>,
     passing: BTreeSet<String>,
-    /// 코드 블록이 있을 수 있는 곳: 정의 파일과 원본 출력
+    /// 어느 실험에서든 틀린 적이 있는 후보
+    failed: BTreeSet<String>,
+    /// 코드 블록이 있을 수 있는 곳: 정의 파일과 통과한 후보의 원본 출력
     sources: Vec<String>,
 }
 
 fn grade(
     root: &Path,
-    evidence: &[Evidence],
+    evidence: &[Experiment],
     sound: bool,
     eval: &str,
     candidate: Option<&str>,
@@ -213,7 +151,6 @@ fn grade(
     let hash = files::definition_hash(&source)?;
     let (mut counted, stale): (Vec<&Experiment>, Vec<&Experiment>) = evidence
         .iter()
-        .map(|e| &e.experiment)
         .filter(|e| e.evaluation_id == eval)
         .partition(|e| e.definition_sha256 == hash);
     counted
@@ -281,12 +218,21 @@ fn grade(
     for e in &counted {
         let raw = root.join("evidence").join(&e.experiment_id).join("raw");
         if raw.is_dir() {
-            for file in files::list(&raw)? {
+            // 틀린 후보의 출력은 싣는 근거가 되지 않는다.
+            let passed = |f: &&String| f.split('/').next().is_some_and(|id| passing.contains(id));
+            for file in files::list(&raw)?.iter().filter(passed) {
                 sources.push(read(&raw.join(file))?);
             }
         }
     }
+    let failed = evidence
+        .iter()
+        .flat_map(|e| &e.candidates)
+        .filter(|c| c.status == Status::Failed)
+        .map(|c| c.id.clone())
+        .collect();
     Ok(Grade {
+        failed,
         level,
         missing,
         counted: counted.len(),
@@ -300,14 +246,9 @@ fn grade(
 
 fn no_evaluation() -> Grade {
     Grade {
-        level: 0,
         missing: vec!["L1: 평가를 정의하고 돌려야 한다".into()],
-        counted: 0,
-        stale: 0,
         block: format!("**검증 등급 L0: {}**", LEVEL_NAMES[0]),
-        definition: None,
-        passing: BTreeSet::new(),
-        sources: Vec::new(),
+        ..Grade::default()
     }
 }
 
@@ -327,7 +268,7 @@ fn marker(line: &str) -> Option<(Option<&str>, Option<&str>)> {
 
 pub fn check(
     root: &Path,
-    evidence: &[Evidence],
+    evidence: &[Experiment],
     sound: bool,
     fix: bool,
     problems: &mut Problems,
@@ -345,7 +286,7 @@ pub fn check(
 
 fn check_page(
     root: &Path,
-    evidence: &[Evidence],
+    evidence: &[Experiment],
     sound: bool,
     fix: bool,
     file: &str,
@@ -377,6 +318,7 @@ fn check_page(
             }
         },
     }
+    let readable = grade_or_none.is_some();
     let grade = grade_or_none.unwrap_or_else(no_evaluation);
     let stale = if grade.stale > 0 {
         format!(", 지난 정의의 실험 {}건은 세지 않음", grade.stale)
@@ -386,10 +328,9 @@ fn check_page(
     println!("L{} {name} (실험 {}건{stale})", grade.level, grade.counted);
     grade.missing.iter().for_each(|m| println!("  다음 등급까지: {m}"));
 
-    if let Some((open, close, line)) = block
+    if let Some((open, close, _)) = block
         && sound
-        && marker(line).is_some()
-        && (grade.definition.is_some() || marker(line) == Some((None, None)))
+        && readable
     {
         let lines: Vec<&str> = text.lines().collect();
         if lines[open + 1..close].join("\n") != grade.block {
@@ -401,7 +342,7 @@ fn check_page(
                     .map_err(|e| files::text_error(&path, e))?;
                 println!("  근거 블록을 새로 썼다");
                 // 줄 번호가 바뀌었으니 다시 읽어 검사한다.
-                return check_content(&name, &parse(&new.join("\n")), &grade, evidence, problems);
+                return check_content(&name, &parse(&new.join("\n")), &grade, problems);
             }
             problems.add(
                 &name,
@@ -410,16 +351,18 @@ fn check_page(
             );
         }
     }
-    check_content(&name, &page, &grade, evidence, problems)
+    check_content(&name, &page, &grade, problems)
 }
 
 fn check_content(
     name: &str,
     page: &Page,
     grade: &Grade,
-    evidence: &[Evidence],
     problems: &mut Problems,
 ) -> Result<(), String> {
+    for (number, message) in &page.misplaced {
+        problems.add(name, number + 1, message);
+    }
     for (number, line) in &page.prose {
         for word in claims(line) {
             problems.add(
@@ -447,7 +390,7 @@ fn check_content(
                 format!("recipes의 글은 L2 이상이어야 한다 (지금 L{})", grade.level),
             );
         }
-        for heading in RECIPE_HEADINGS.iter().filter(|h| !headings.contains(*h)) {
+        for heading in RECIPE_HEADINGS.split(',').filter(|h| !headings.contains(h)) {
             problems.add(name, 1, format!("`## {heading}` 제목이 없다"));
         }
     }
@@ -464,15 +407,8 @@ fn check_content(
         if proven {
             continue;
         }
-        let failed = candidates.iter().find(|c| {
-            contains(&c.run, &code)
-                && evidence.iter().any(|e| {
-                    e.experiment
-                        .candidates
-                        .iter()
-                        .any(|r| r.id == c.id && r.status == Status::Failed)
-                })
-        });
+        let failed =
+            candidates.iter().find(|c| grade.failed.contains(&c.id) && contains(&c.run, &code));
         match failed {
             Some(c) => problems.add(name, number + 1, format!("실패한 명령을 싣고 있다 (후보 `{}`)", c.id)),
             None => problems.add(name, number + 1, "근거에 없는 코드 블록이다. 통과한 후보의 명령, 정의 파일, 실험의 원본 출력과 줄 단위로 같아야 한다"),

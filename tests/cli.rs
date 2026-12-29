@@ -275,7 +275,7 @@ fn reported_values_are_compared_over_correct_pairs() {
     let report = repo.read(&format!("{e}/report.md"));
     assert!(report.contains("`tokens`: 값이 가장 낮은 방법은 `skill`(100), 다음은 `bare`(통과 기준 미달)(200). 10판을 모두 이겼다."), "{report}");
     assert!(
-        report.contains("10/10 통과 · `tokens` 200") && report.contains("0/10 통과 |"),
+        report.contains("10/10 정답 · `tokens` 200") && report.contains("0/10 정답 |"),
         "{report}"
     );
     assert_eq!(repo.fixed_level(), "L3");
@@ -548,13 +548,20 @@ fn code_blocks_and_claims_must_come_from_evidence() {
     assert!(code == 1 && text.contains("근거에 없는 코드 블록"), "{text}");
     let (_, text) = page("```bash\ncat \"$INPUT\n```\n");
     assert!(text.contains("근거에 없는 코드 블록"), "줄 일부만 같은 것은 안 된다: {text}");
-    // 화면에서는 모두 코드인데 검사에서 빠지면 안 되는 두 모양
-    for hidden in ["```\n    ```\nrm -rf x\n```\n", "```\n> cat \"$INPUT/f\"\n```\n"] {
-        let (_, text) = page(hidden);
-        assert!(text.contains("근거에 없는 코드 블록"), "{hidden}: {text}");
+    // 줄 맨 앞이 아닌 곳의 코드 블록, 들여 쓴 코드, 더 깊이 들여 쓴 가짜 닫는 줄
+    for moved in ["> ```\n> hello\n> ```\n", "- ```\n  hello\n  ```\n", "1. ~~~\n", "  ```\n"] {
+        let (code, text) = page(moved);
+        assert!(code == 1 && text.contains("줄 맨 앞에서"), "{moved}: {text}");
     }
-    let (code, text) = page("> ```\n> hello\n> ```\n\n- ```\n  hello\n  ```\n");
-    assert_eq!(code, 0, "{text}");
+    for indented in ["\n    rm -rf x\n", "## 제목\n\trm -rf x\n"] {
+        let (code, text) = page(indented);
+        assert!(code == 1 && text.contains("``` 블록으로 적는다"), "{indented}: {text}");
+    }
+    let (_, text) = page("```\n    ```\nrm -rf x\n```\n");
+    assert!(text.contains("근거에 없는 코드 블록"), "{text}");
+    // 짝 없는 백틱 뒤의 글은 화면에 그대로 보인다.
+    let (_, text) = page("` 이것이 가장 빠르다\n");
+    assert!(text.contains("\"빠르\""), "{text}");
     let (_, text) = page("```bash\necho no\n```\n");
     assert!(text.contains("실패한 명령을 싣고 있다 (후보 `bad`)"), "{text}");
     let (_, text) = page("이 방법이 가장 빠르다.\nThis is the Best way.\n");
@@ -583,4 +590,62 @@ fn page_rules() {
     repo.check_fails("`## 출처`");
     repo.page("<!-- efg eval=t -->", "<!-- efg -->\n<!-- /efg -->\n");
     repo.check_fails("정확히 하나");
+}
+
+#[test]
+fn every_failed_case_is_listed() {
+    let repo = Repo::new();
+    repo.define(&Eval {
+        cases: vec![("a", "match", false, "x", "x\n"), ("b", "error", false, "y", "")],
+        ..with(vec![("bad", "echo no")])
+    });
+    repo.run();
+    repo.fixed_level();
+    let page = repo.read("guide/page.md");
+    let expected = "틀린 방법:\n\n- `bad`\n  - 케이스 a → 1건 중 1건을 빠뜨리고 없는 1건을 더한 채 정상 종료했다.\n  - 케이스 b → 실패로 끝나야 하는데 정상 종료했다.\n";
+    assert!(page.contains(expected), "{page}");
+}
+
+#[test]
+fn output_of_a_failed_candidate_proves_nothing() {
+    let repo = Repo::new();
+    repo.define(&with(vec![("good", "cat \"$INPUT/f\""), ("bad", "echo wrong-answer")]));
+    repo.run();
+    repo.page("<!-- efg eval=t -->", "```\nwrong-answer\n```\n");
+    let (code, text) = repo.efg(&["check", "--fix"]);
+    assert!(code == 1 && text.contains("근거에 없는 코드 블록"), "{text}");
+}
+
+#[test]
+fn accuracy_line_shows_counts_and_whether_they_differ() {
+    let repo = Repo::new();
+    let run = |wrong_after: u32| {
+        leak(format!("{COUNT}[ $n -gt {wrong_after} ] && echo no || cat \"$INPUT/f\""))
+    };
+    let eval = |wrong_after| Eval {
+        trials: 15,
+        metrics: &["pass_rate"],
+        ..with(vec![("all", "cat \"$INPUT/f\""), ("some", run(wrong_after))])
+    };
+    repo.define(&eval(14));
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(
+        report
+            .contains("- 정답률: `all` 15번 중 15번, `some` 15번 중 14번. 차이를 확인하지 못했다."),
+        "{report}"
+    );
+    assert!(
+        report.contains("## 문제\n\nd\n\n- 성공: s\n- 실패: f\n")
+            && report.contains("## 재는 값\n\n- 정답률: w\n"),
+        "{report}"
+    );
+    repo.write("state/n", "0");
+    repo.define(&eval(8));
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(
+        report.contains(
+            "`some` 15번 중 8번. `all`의 정답률이 더 높고, 우연으로 보기 어려운 차이다(p < 0.05)."
+        ),
+        "{report}"
+    );
 }

@@ -11,10 +11,6 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-pub struct Evidence {
-    pub experiment: Experiment,
-}
-
 pub struct Problems(pub Vec<String>);
 
 impl Problems {
@@ -39,7 +35,7 @@ pub fn check(root: &Path, fix: bool) -> Result<bool, String> {
     Ok(problems.0.is_empty())
 }
 
-fn load_evidence(root: &Path, problems: &mut Problems) -> Result<Vec<Evidence>, String> {
+fn load_evidence(root: &Path, problems: &mut Problems) -> Result<Vec<Experiment>, String> {
     let dir = root.join("evidence");
     if !dir.exists() {
         return Ok(Vec::new());
@@ -62,9 +58,9 @@ fn load_evidence(root: &Path, problems: &mut Problems) -> Result<Vec<Evidence>, 
     for name in names {
         let place = format!("evidence/{name}");
         match verify(&dir.join(&name), &name) {
-            Ok((evidence, found)) => {
+            Ok((experiment, found)) => {
                 found.iter().for_each(|m| problems.add(&place, 1, m));
-                loaded.push(evidence);
+                loaded.push(experiment);
             }
             Err(message) => problems.add(&place, 1, message),
         }
@@ -77,7 +73,7 @@ fn read(path: &Path) -> Result<String, String> {
 }
 
 /// 실험 폴더 하나. 읽을 수 없으면 Err, 읽었지만 맞지 않으면 문제 목록.
-fn verify(dir: &Path, name: &str) -> Result<(Evidence, Vec<String>), String> {
+fn verify(dir: &Path, name: &str) -> Result<(Experiment, Vec<String>), String> {
     let mut found = Vec::new();
     let mut present = files::list(dir)?;
     present.retain(|f| f != "SHA256SUMS" && !f.ends_with(".DS_Store"));
@@ -126,7 +122,7 @@ fn verify(dir: &Path, name: &str) -> Result<(Evidence, Vec<String>), String> {
     {
         found.push("report.md가 result.json으로 다시 만든 것과 다르다".into());
     }
-    Ok((Evidence { experiment }, found))
+    Ok((experiment, found))
 }
 
 fn rejudge(
@@ -209,9 +205,9 @@ fn rejudge(
                 }
             }
         }
-        let (status, reason) = judge::status(definition, candidate);
+        let (status, reasons) = judge::status(definition, candidate);
         if status != candidate.status
-            || (experiment.efg_version == env!("CARGO_PKG_VERSION") && reason != candidate.reason)
+            || (experiment.efg_version == env!("CARGO_PKG_VERSION") && reasons != candidate.reasons)
         {
             found.push(format!("{id}: 다시 계산한 상태가 기록과 다르다"));
         }

@@ -8,11 +8,10 @@ use crate::record::*;
 use crate::report;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 type Reported = Option<BTreeMap<String, serde_json::Value>>;
@@ -104,7 +103,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     let mut candidates = session.tool_versions()?;
     if candidates.iter().all(|c| c.status == Status::Unavailable) {
         let reasons: Vec<String> =
-            candidates.iter().map(|c| format!("{}: {}", c.id, c.reason)).collect();
+            candidates.iter().map(|c| format!("{}: {}", c.id, c.reasons.join(" "))).collect();
         return Err(format!("실행할 수 있는 후보가 없다.\n{}", reasons.join("\n")));
     }
     session.trials(&mut candidates)?;
@@ -112,7 +111,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     session.verify_inputs("후보 중 하나")?;
     environment.memory_floor_bytes = runner_peak_memory();
     for candidate in candidates.iter_mut().filter(|c| c.status != Status::Unavailable) {
-        (candidate.status, candidate.reason) = judge::status(&session.definition, candidate);
+        (candidate.status, candidate.reasons) = judge::status(&session.definition, candidate);
     }
 
     let d = &session.definition;
@@ -274,7 +273,7 @@ impl Session {
     fn tool_versions(&self) -> Result<Vec<CandidateRecord>, String> {
         let mut records = Vec::new();
         for candidate in &self.definition.candidates {
-            let (mut tools, mut status, mut reason) = (Vec::new(), Status::Passed, String::new());
+            let (mut tools, mut reasons) = (Vec::new(), Vec::new());
             for (name, command) in &candidate.tools {
                 let (outcome, stdout, stderr) = self.setup(command, &self.visible, &[])?;
                 let first = stdout.lines().chain(stderr.lines()).find(|l| !l.trim().is_empty());
@@ -286,18 +285,16 @@ impl Session {
                             version: self.redact(line.trim()),
                         });
                     }
-                    _ => {
-                        status = Status::Unavailable;
-                        reason = format!("도구 `{name}`의 버전 명령이 실패했다.");
-                    }
+                    _ => reasons.push(format!("도구 `{name}`의 버전 명령이 실패했다.")),
                 }
             }
+            let status = if reasons.is_empty() { Status::Passed } else { Status::Unavailable };
             records.push(CandidateRecord {
                 id: candidate.id.clone(),
                 tools,
                 command: candidate.run.clone(),
                 status,
-                reason,
+                reasons,
                 trials: Vec::new(),
                 rounds: Vec::new(),
             });
@@ -311,41 +308,25 @@ impl Session {
 
     // 채점 전에 지운다. 그래야 check가 저장된 파일을 다시 채점해도 같은 결과가 나온다.
     fn redact_file(&self, path: &Path, answer: &[u8]) -> Result<(), String> {
-        let clean = path.with_extension("clean");
-        let copy = || -> std::io::Result<bool> {
-            let mut reader = BufReader::new(fs::File::open(path)?);
-            let mut writer = BufWriter::new(fs::File::create(&clean)?);
-            let (mut line, mut changed) = (Vec::new(), false);
-            while reader.read_until(b'\n', &mut line)? > 0 {
-                // 정답 안에 있는 값은 지우지 않는다. 지우면 맞는 답이 틀린 답이 된다.
-                for (value, name) in self
-                    .secrets
-                    .iter()
-                    .filter(|(v, _)| !answer.windows(v.len()).any(|w| w == v.as_bytes()))
-                {
-                    let mut from = 0;
-                    while let Some(at) = line[from..]
-                        .windows(value.len())
-                        .position(|w| w == value.as_bytes())
-                        .map(|i| from + i)
-                    {
-                        line.splice(at..at + value.len(), name.bytes());
-                        from = at + name.len();
-                        changed = true;
-                    }
-                }
-                writer.write_all(&line)?;
-                line.clear();
+        let mut body = fs::read(path).map_err(|e| text_error(path, e))?;
+        let mut changed = false;
+        for (value, name) in &self.secrets {
+            let find = |text: &[u8]| text.windows(value.len()).position(|w| w == value.as_bytes());
+            // 정답 안에 있는 값은 지우지 않는다. 지우면 맞는 답이 틀린 답이 된다.
+            if find(answer).is_some() {
+                continue;
             }
-            writer.flush()?;
-            Ok(changed)
-        };
-        if copy().map_err(|e| text_error(path, e))? {
-            fs::rename(&clean, path)
-        } else {
-            fs::remove_file(&clean)
+            let mut from = 0;
+            while let Some(at) = find(&body[from..]).map(|i| from + i) {
+                body.splice(at..at + value.len(), name.bytes());
+                from = at + name.len();
+                changed = true;
+            }
         }
-        .map_err(|e| text_error(path, e))
+        if changed {
+            fs::write(path, body).map_err(|e| text_error(path, e))?;
+        }
+        Ok(())
     }
 
     /// 후보를 케이스 하나에 한 번 돌리고 채점한다. run_name은 시행 번호 또는 round<k>.
@@ -425,12 +406,12 @@ impl Session {
         }
         let parallel = d.protocol.jobs > 1;
         let next = AtomicUsize::new(0);
-        let done: Mutex<Vec<(usize, usize, Trial)>> = Mutex::new(Vec::new());
-        let failure: Mutex<Option<String>> = Mutex::new(None);
+        let stop = AtomicBool::new(false);
+        let done: Mutex<Vec<(usize, Result<Trial, String>)>> = Mutex::new(Vec::new());
         let worker = || {
             loop {
                 let n = next.fetch_add(1, Ordering::SeqCst);
-                if n >= jobs.len() || failure.lock().is_ok_and(|f| f.is_some()) {
+                if n >= jobs.len() || stop.load(Ordering::SeqCst) {
                     return;
                 }
                 let (trial, case, index) = jobs[n];
@@ -459,12 +440,8 @@ impl Session {
                         })
                     },
                 );
-                match result {
-                    Ok(record) => {
-                        done.lock().expect("작업 스레드가 죽었다").push((n, index, record))
-                    }
-                    Err(message) => *failure.lock().expect("작업 스레드가 죽었다") = Some(message),
-                }
+                stop.fetch_or(result.is_err(), Ordering::SeqCst);
+                done.lock().expect("작업 스레드가 죽었다").push((n, result));
             }
         };
         std::thread::scope(|scope| {
@@ -472,14 +449,13 @@ impl Session {
                 scope.spawn(worker);
             }
         });
-        if let Some(message) = failure.into_inner().map_err(|e| e.to_string())? {
-            return Err(message);
-        }
+        let mut done = done.into_inner().map_err(|e| e.to_string())?;
+        done.sort_by_key(|(n, _)| *n);
+        let done = done.into_iter().map(|(n, result)| Ok((jobs[n].2, result?)));
+        let done = done.collect::<Result<Vec<_>, String>>()?;
         let ran: Vec<&str> = available.iter().map(|&i| d.candidates[i].id.as_str()).collect();
         self.verify_inputs(&format!("후보 {} 중 하나", ran.join(", ")))?;
-        let mut done = done.into_inner().map_err(|e| e.to_string())?;
-        done.sort_by_key(|(n, _, _)| *n);
-        for (_, index, trial) in done {
+        for (index, trial) in done {
             records[index].trials.push(trial);
         }
         Ok(())
