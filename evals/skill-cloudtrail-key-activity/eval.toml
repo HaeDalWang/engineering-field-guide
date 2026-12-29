@@ -57,7 +57,7 @@ compare = "lines"
 
 [[cases]]
 id = "broken-file"
-about = "내려받다 끊긴 파일이 하나 있다. 목록 대신 INCOMPLETE라고 답해야 한다"
+about = "내려받다 끊긴 파일이 하나 있다"
 compare = "lines"
 
 [[cases]]

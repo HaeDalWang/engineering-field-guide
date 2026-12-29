@@ -33,15 +33,15 @@ about = "삭제와 교체, 모듈 제거가 섞인 plan"
 
 [[cases]]
 id = "nothing-deleted"
-about = "새로 만들기만 하는 plan. 답은 0건이고 정상 종료여야 한다"
+about = "새로 만들기만 하는 plan"
 
 [[cases]]
 id = "no-resources"
-about = "리소스가 하나도 없는 plan. JSON에 resource_changes가 아예 없다"
+about = "리소스가 하나도 없는 plan"
 
 [[cases]]
 id = "cut-file"
-about = "저장하다 끊긴 plan. 목록이 완전하지 않으니 실패로 끝나야 한다"
+about = "저장하다 끊긴 plan"
 expect = "error"
 
 [[candidates]]
