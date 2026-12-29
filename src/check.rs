@@ -1,0 +1,294 @@
+//! `efg check`: 근거를 다시 채점하고 글과 맞춘다.
+
+use crate::def::{self, Definition};
+use crate::files;
+use crate::guide;
+use crate::judge;
+use crate::record::*;
+use crate::report;
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+pub struct Evidence {
+    pub experiment: Experiment,
+}
+
+pub struct Problems(pub Vec<String>);
+
+impl Problems {
+    pub fn add(&mut self, path: &str, line: usize, message: impl std::fmt::Display) {
+        self.0.push(format!("{path}:{line}: {message}"));
+    }
+}
+
+pub fn check(root: &Path, fix: bool) -> Result<bool, String> {
+    let mut problems = Problems(Vec::new());
+    let evidence = load_evidence(root, &mut problems)?;
+    check_history(root, &mut problems);
+    // 근거를 믿을 수 없으면 등급을 주지도, 글을 새로 쓰지도 않는다.
+    let sound = problems.0.is_empty();
+    guide::check(root, &evidence, sound, fix, &mut problems)?;
+    if problems.0.is_empty() {
+        println!("문제 없음");
+    } else {
+        problems.0.iter().for_each(|p| println!("{p}"));
+        println!("문제 {}개", problems.0.len());
+    }
+    Ok(problems.0.is_empty())
+}
+
+fn load_evidence(root: &Path, problems: &mut Problems) -> Result<Vec<Evidence>, String> {
+    let dir = root.join("evidence");
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut names = Vec::new();
+    for entry in fs::read_dir(&dir).map_err(|e| files::text_error(&dir, e))? {
+        let entry = entry.map_err(|e| files::text_error(&dir, e))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        if entry.path().is_dir() && !entry.path().is_symlink() {
+            names.push(name);
+        } else {
+            problems.add(&format!("evidence/{name}"), 1, "실험 폴더가 아니다");
+        }
+    }
+    names.sort();
+    let mut loaded = Vec::new();
+    for name in names {
+        let place = format!("evidence/{name}");
+        match verify(&dir.join(&name), &name) {
+            Ok((evidence, found)) => {
+                found.iter().for_each(|m| problems.add(&place, 1, m));
+                loaded.push(evidence);
+            }
+            Err(message) => problems.add(&place, 1, message),
+        }
+    }
+    Ok(loaded)
+}
+
+fn read(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|e| files::text_error(path, e))
+}
+
+/// 실험 폴더 하나. 읽을 수 없으면 Err, 읽었지만 맞지 않으면 문제 목록.
+fn verify(dir: &Path, name: &str) -> Result<(Evidence, Vec<String>), String> {
+    let mut found = Vec::new();
+    let mut present = files::list(dir)?;
+    present.retain(|f| f != "SHA256SUMS" && !f.ends_with(".DS_Store"));
+    let recorded = read(&dir.join("SHA256SUMS"))?;
+    let actual = files::manifest(dir, &present)?;
+    let (recorded, actual): (BTreeSet<&str>, BTreeSet<&str>) =
+        (recorded.lines().collect(), actual.lines().collect());
+    for line in recorded.symmetric_difference(&actual) {
+        let file = line.split_once("  ").map_or(*line, |(_, f)| f);
+        let what = if !present.iter().any(|f| f == file) {
+            "파일이 없어졌다"
+        } else if recorded.iter().any(|l| l.ends_with(&format!("  {file}"))) {
+            "파일이 바뀌었다"
+        } else {
+            "SHA256SUMS에 없는 파일이다"
+        };
+        let message = format!("{file}: {what}");
+        if !found.contains(&message) {
+            found.push(message);
+        }
+    }
+
+    let experiment: Experiment = serde_json::from_str(&read(&dir.join("result.json"))?)
+        .map_err(|e| format!("result.json을 읽지 못했다: {e}"))?;
+    let definition = def::parse(&read(&dir.join("definition/eval.toml"))?)?;
+    if files::tree_hash(&dir.join("definition"))? != experiment.definition_sha256 {
+        found.push("definition/이 result.json의 정의 해시와 다르다".into());
+    }
+    let e = &experiment;
+    if e.experiment_id != name
+        || !name
+            .strip_prefix(&e.evaluation_id)
+            .is_some_and(|rest| rest.len() == 17 && rest.starts_with('-'))
+    {
+        found.push("폴더 이름과 result.json의 실험 id, 평가 id가 맞지 않는다".into());
+    }
+    if e.protocol != definition.protocol
+        || e.metrics != definition.metrics
+        || !e.dataset.sha256.eq_ignore_ascii_case(&definition.dataset.sha256)
+    {
+        found.push("result.json의 조건(protocol, metrics, dataset)이 정의와 다르다".into());
+    }
+    rejudge(dir, &definition, &experiment, &present, &mut found)?;
+    if experiment.efg_version == env!("CARGO_PKG_VERSION")
+        && read(&dir.join("report.md"))? != report::report(&definition, &experiment)
+    {
+        found.push("report.md가 result.json으로 다시 만든 것과 다르다".into());
+    }
+    Ok((Evidence { experiment }, found))
+}
+
+fn rejudge(
+    dir: &Path,
+    definition: &Definition,
+    experiment: &Experiment,
+    present: &[String],
+    found: &mut Vec<String>,
+) -> Result<(), String> {
+    let ids: Vec<&str> = experiment.candidates.iter().map(|c| c.id.as_str()).collect();
+    if ids != definition.candidates.iter().map(|c| c.id.as_str()).collect::<Vec<_>>() {
+        found.push("후보 목록이 정의와 다르다".into());
+    }
+    let mut raws = BTreeSet::new();
+    for candidate in &experiment.candidates {
+        let id = &candidate.id;
+        if definition.candidates.iter().any(|c| c.id == *id && c.run != candidate.command) {
+            found.push(format!("{id}: 기록된 명령이 정의와 다르다"));
+        }
+        if candidate.status == Status::Unavailable {
+            if !candidate.trials.is_empty() || !candidate.rounds.is_empty() {
+                found.push(format!("{id}: 실행 못 한 후보에 실행 기록이 있다"));
+            }
+            continue;
+        }
+        // 시행을 하나 빼면 통과처럼 보인다. 케이스마다 정해진 횟수가 다 있어야 한다.
+        let mut wanted: BTreeSet<(&str, u32)> = definition
+            .cases
+            .iter()
+            .flat_map(|c| (1..=definition.protocol.trials).map(move |t| (c.id.as_str(), t)))
+            .collect();
+        let complete = candidate.trials.iter().all(|t| wanted.remove(&(t.case.as_str(), t.trial)));
+        if !complete || !wanted.is_empty() {
+            found.push(format!("{id}: 시행 기록이 정의한 케이스와 횟수에 맞지 않는다"));
+        }
+        for t in &candidate.trials {
+            let run = t.trial.to_string();
+            let (out, err) =
+                (raw_path(id, &t.case, &run, "out"), raw_path(id, &t.case, &run, "err"));
+            let what = format!("{id} {} 시행 {run}", t.case);
+            if t.stdout != out
+                || t.stderr != err
+                || !present.contains(&out)
+                || !present.contains(&err)
+            {
+                found.push(format!("{what}: 원본 출력 파일이 없거나 경로가 다르다"));
+                continue;
+            }
+            raws.extend([out.clone(), err]);
+            let verdict = verdict(dir, definition, &t.case, &out, t.exit_code, t.timed_out)?;
+            if (verdict.pass, verdict.expected, verdict.missing, verdict.extra)
+                != (t.pass, t.expected, t.missing, t.extra)
+            {
+                found.push(format!("{what}: 다시 채점한 결과가 기록과 다르다"));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        for r in &candidate.rounds {
+            let run = format!("round{}", r.round);
+            let (out, err) =
+                (raw_path(id, &r.case, &run, "out"), raw_path(id, &r.case, &run, "err"));
+            let what = format!("{id} {} 판 {}", r.case, r.round);
+            let timed = definition.cases.iter().any(|c| c.id == r.case && c.timed);
+            if !timed
+                || r.round > definition.protocol.rounds
+                || !seen.insert((r.case.as_str(), r.round))
+            {
+                found.push(format!("{what}: 정의에 없는 판이다"));
+            }
+            if r.correct {
+                if present.contains(&out) {
+                    found.push(format!("{what}: 맞았다고 적혔는데 틀린 출력이 남아 있다"));
+                }
+            } else if !present.contains(&out) {
+                found.push(format!("{what}: 틀린 판의 원본 출력이 없다"));
+            } else {
+                raws.extend([out.clone(), err]);
+                if verdict(dir, definition, &r.case, &out, r.exit_code, r.timed_out)?.pass {
+                    found.push(format!("{what}: 다시 채점하면 맞는 답인데 틀렸다고 적혀 있다"));
+                }
+            }
+        }
+        let (status, reason) = judge::status(definition, candidate);
+        if status != candidate.status
+            || (experiment.efg_version == env!("CARGO_PKG_VERSION") && reason != candidate.reason)
+        {
+            found.push(format!("{id}: 다시 계산한 상태가 기록과 다르다"));
+        }
+        let timed_cases = definition.cases.iter().filter(|c| c.timed).count();
+        if status == Status::Passed
+            && seen.len() != timed_cases * (definition.protocol.rounds as usize + 1)
+        {
+            found.push(format!("{id}: 시간을 잰 판이 모자라다"));
+        }
+    }
+    for file in present.iter().filter(|f| f.starts_with("raw/") && !raws.contains(*f)) {
+        found.push(format!("{file}: 어느 기록에도 없는 원본 출력이다"));
+    }
+    Ok(())
+}
+
+fn verdict(
+    dir: &Path,
+    definition: &Definition,
+    case: &str,
+    out: &str,
+    exit_code: i32,
+    timed_out: bool,
+) -> Result<judge::Verdict, String> {
+    let case = definition
+        .cases
+        .iter()
+        .find(|c| c.id == case)
+        .ok_or_else(|| format!("정의에 없는 케이스: {case}"))?;
+    let answer = match case.expect {
+        def::Expect::Error => Vec::new(),
+        def::Expect::Match => {
+            let path = dir.join(format!("expected/{}.txt", case.id));
+            fs::read(&path).map_err(|e| files::text_error(&path, e))?
+        }
+    };
+    judge::judge(case, &answer, &dir.join(out), exit_code, timed_out)
+}
+
+fn check_history(root: &Path, problems: &mut Problems) {
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["-c", "core.quotePath=false"])
+            .args(args)
+            .output()
+            .ok()?;
+        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    // -m: 병합 커밋 안에서 바꾼 것도 본다.
+    let log = git(&[
+        "log",
+        "-m",
+        "--full-history",
+        "--no-renames",
+        "--diff-filter=MDT",
+        "--name-status",
+        "--format=",
+        "--",
+        "evidence",
+    ]);
+    let status =
+        git(&["status", "--porcelain", "--no-renames", "--untracked-files=all", "--", "evidence"]);
+    let (Some(log), Some(status)) = (log, status) else {
+        println!("git 기록은 확인하지 못했다.");
+        return;
+    };
+    if git(&["rev-parse", "--is-shallow-repository"]).is_some_and(|s| s.trim() == "true") {
+        println!("얕은 복제라 git 기록은 일부만 확인했다.");
+    }
+    for path in
+        log.lines().filter_map(|l| l.split_once('\t').map(|(_, p)| p)).collect::<BTreeSet<_>>()
+    {
+        problems.add(path, 1, "커밋한 근거를 고치거나 지운 기록이 git에 있다");
+    }
+    for line in status.lines().filter(|l| !l.starts_with("??") && !l.starts_with("A ")) {
+        problems.add(line.get(3..).unwrap_or(line), 1, "커밋한 근거가 작업 폴더에서 바뀌었다");
+    }
+}
