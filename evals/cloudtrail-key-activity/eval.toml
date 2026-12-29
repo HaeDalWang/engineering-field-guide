@@ -26,7 +26,8 @@ sha256 = "f51bbf321ad816299596827a6b215bbcb4cc98d302fad3483ede79f05273542a"
 
 [protocol]
 trials = 3
-rounds = 10
+# 10판이면 한 번만 튀어도 결론을 못 낸다. 20판이면 세 번까지 져도 판단할 수 있다.
+rounds = 20
 
 [env]
 KEY = "AKIAIOSFODNN7EXAMPLE"
