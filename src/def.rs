@@ -222,7 +222,14 @@ fn validate(d: &Definition) -> Vec<String> {
             problems.push(message.into());
         }
     }
+    let mut shorts = BTreeSet::new();
     for (i, c) in d.cases.iter().enumerate() {
+        if !c.about.trim().is_empty() && !shorts.insert(c.short()) {
+            problems.push(format!(
+                "cases[{i}].about: 괄호 앞 이름이 다른 케이스와 같습니다: \"{}\"",
+                c.short()
+            ));
+        }
         if c.timed && c.expect == Expect::Error {
             problems.push(format!(
                 "cases[{i}].timed: expect = \"error\"인 케이스는 시간을 측정할 수 없습니다"
