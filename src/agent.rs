@@ -55,7 +55,7 @@ fn judge(
     let gap = a.0 as f64 / a.1.max(1) as f64 - b.0 as f64 / b.1.max(1) as f64;
     let mut win = Win::default();
     if stats::pass_rate(e, passing).winner() == Some(with) {
-        if gap >= BAR {
+        if gap + 1e-9 >= BAR {
             win.accuracy = Some(percent(gap));
         } else {
             small.push(format!(
@@ -81,7 +81,7 @@ fn judge(
         }
         let medians = stats::medians(e, None, metric, passing);
         let (Some(x), Some(y)) = (medians.get(with), medians.get(without)) else { continue };
-        if *x <= (1.0 - BAR) * y {
+        if *x <= (1.0 - BAR + 1e-9) * y {
             *(if metric == "wall" { &mut win.time } else { &mut win.cost }) =
                 Some(percent(1.0 - x / y));
         } else {
