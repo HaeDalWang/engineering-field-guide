@@ -17,7 +17,7 @@ pub fn list(dir: &Path) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// 근거 폴더용. SHA256SUMS에 적히는 파일들이다. Finder가 만드는 .DS_Store는 뺀다.
+/// 기록 폴더용. SHA256SUMS에 적히는 파일들이다. Finder가 만드는 .DS_Store는 뺀다.
 pub fn list_evidence(dir: &Path) -> Result<Vec<String>, String> {
     let mut found = list(dir)?;
     found.retain(|f| f != "SHA256SUMS" && !f.ends_with(".DS_Store"));
@@ -43,7 +43,7 @@ fn walk(
         let path = entry.path();
         let name = entry.file_name();
         let Some(name) = name.to_str().filter(|n| !n.contains(['\n', '\\'])) else {
-            return Err(format!("{}: 쓸 수 없는 파일 이름이다", path.display()));
+            return Err(format!("{}: 쓸 수 없는 파일 이름입니다", path.display()));
         };
         if links.is_some() && (name == ".DS_Store" || name == "__pycache__") {
             continue;
@@ -51,7 +51,7 @@ fn walk(
         let mut kind = entry.file_type().map_err(|e| text_error(&path, e))?;
         if kind.is_symlink() {
             let Some(links) = links.as_deref_mut() else {
-                return Err(format!("{}: 심볼릭 링크는 쓸 수 없다", path.display()));
+                return Err(format!("{}: 심볼릭 링크는 쓸 수 없습니다", path.display()));
             };
             links.push(fs::canonicalize(&path).map_err(|e| text_error(&path, e))?);
             kind = fs::metadata(&path).map_err(|e| text_error(&path, e))?.file_type();
@@ -62,7 +62,7 @@ fn walk(
         } else if kind.is_file() {
             found.push(relative);
         } else {
-            return Err(format!("{}: 일반 파일이 아니다", path.display()));
+            return Err(format!("{}: 일반 파일이 아닙니다", path.display()));
         }
     }
     Ok(())

@@ -1,22 +1,22 @@
-title = "Terraform plan을 적용하면 없어지는 리소스를 전부 찾기"
+title = "Terraform plan에서 삭제될 리소스 전부 찾기"
 limitations = [
-  "내장 리소스 terraform_data로 만든 작은 plan이다. 실제 클라우드 리소스로는 확인하지 않았다.",
-  "만들다 실패해 남은 옛 인스턴스(deposed)가 있는 plan은 시험하지 않았다.",
-  "Terraform 1.14.7이 쓴 JSON이다. 다른 버전과 OpenTofu의 plan은 확인하지 않았다.",
+  "Terraform 내장 리소스 terraform_data로 만든 작은 plan으로 테스트했습니다. AWS 같은 실제 클라우드 리소스로는 테스트하지 않았습니다.",
+  "교체하다 실패해서 남은 기존 리소스(deposed)가 있는 plan은 테스트하지 않았습니다.",
+  "Terraform 1.14.7로 만든 plan입니다. 다른 버전과 OpenTofu는 테스트하지 않았습니다.",
 ]
 
 [problem]
-description = "plan을 승인하기 전에, 적용하면 사라지는 리소스의 주소를 빠짐없이 뽑는다."
-scenario = "수십 개가 바뀌는 plan을 검토한다. 화면을 훑으면 교체(replace)로 지워졌다 다시 생기는 리소스를 놓친다."
-goal = "`terraform show -json`이 쓴 plan.json에서 지워지는 리소스 주소를 한 줄에 하나씩 뽑는다."
-success = "주소 목록이 정답과 한 줄도 다르지 않다. 교체로 지워지는 것도 들어 있다."
-failure = "지워지는 리소스가 빠진다. 또는 읽다 만 plan을 받고도 정상 종료한다."
+description = "plan을 승인하기 전에, 적용하면 삭제되는 리소스의 주소를 모두 찾습니다."
+scenario = "리소스 수십 개가 바뀌는 plan을 검토합니다. 교체(replace)도 기존 리소스를 삭제하고 새로 만드는 작업이라서 함께 찾아야 합니다."
+goal = "`terraform show -json`으로 만든 plan.json에서 삭제되는 리소스의 주소를 한 줄에 하나씩 출력합니다."
+success = "출력이 정답과 완전히 같습니다. 교체되는 리소스도 들어 있습니다."
+failure = "삭제되는 리소스가 빠집니다. 또는 저장하다 끊긴 plan을 받고도 에러 없이 끝납니다."
 
 [dataset]
 id = "terraform-plans-v1"
-source = "source/main.tf를 make-plans.sh로 실제 Terraform 1.14.7에 돌려 얻은 plan. 정답은 main.tf에서 step을 바꿀 때 없어지도록 심은 5개이고, Terraform이 plan 끝에 적은 '5 to destroy'와 개수가 같다."
-rights = "직접 만든 자료. 클라우드 계정·사람 정보·경로 없음."
-traits = "plan 4개, 리소스 0~10개. 삭제, 양쪽 순서의 교체, for_each 항목 제거, 모듈 제거, forget(상태에서만 빼기)이 섞여 있다."
+source = "source/main.tf를 Terraform 1.14.7로 실행해 만든 실제 plan입니다(make-plans.sh). 정답은 main.tf에서 삭제되거나 교체되도록 미리 정해 둔 리소스 5개입니다. Terraform이 plan 끝에 표시한 '5 to destroy'와 개수가 같습니다."
+rights = "직접 만든 데이터입니다. 클라우드 계정 정보, 개인정보, 파일 경로는 들어 있지 않습니다."
+traits = "plan 4개(리소스 0~10개). 삭제, 교체(삭제 후 생성, 생성 후 삭제), for_each 항목 제거, 모듈 제거, state에서만 빼기(removed 블록)가 섞여 있습니다."
 generate = 'cp -R data/. "$OUT"'
 sha256 = "960eb9957260d6c429dcbe4176f5c5dfc419ffd1d9b8f4af97767cbce3ef4b5d"
 
@@ -25,19 +25,19 @@ trials = 3
 
 [[metrics]]
 name = "correct"
-why = "하나라도 빠지면 그 리소스가 지워진다. plan 파일은 작아서 속도는 의미가 없어 재지 않는다."
+why = "하나라도 놓치면 그 리소스가 그대로 삭제됩니다. plan 파일은 작아서 시간은 측정하지 않았습니다."
 
 [[cases]]
 id = "mixed"
-about = "삭제와 교체, 모듈 제거가 섞인 plan"
+about = "삭제와 교체가 섞인 plan"
 
 [[cases]]
 id = "nothing-deleted"
-about = "새로 만들기만 하는 plan"
+about = "새로 만들기만 하는 plan (0건이 정답)"
 
 [[cases]]
 id = "no-resources"
-about = "리소스가 하나도 없는 plan"
+about = "리소스가 없는 plan (0건이 정답)"
 
 [[cases]]
 id = "cut-file"
@@ -46,7 +46,7 @@ expect = "error"
 
 [[candidates]]
 id = "text-grep"
-about = "사람이 읽는 출력에서 'will be destroyed'를 찾는다"
+about = "터미널에 나오는 plan 출력에서 `will be destroyed`를 검색합니다."
 tools = { grep = "grep --version" }
 run = '''
 grep 'will be destroyed' "$INPUT/plan.txt" | awk '{print $2}' | sort
@@ -54,7 +54,7 @@ grep 'will be destroyed' "$INPUT/plan.txt" | awk '{print $2}' | sort
 
 [[candidates]]
 id = "only-delete"
-about = "동작이 정확히 delete 하나인 것만 고른다"
+about = "`actions`가 정확히 `[\"delete\"]`인 리소스만 고릅니다."
 tools = { jq = "jq --version" }
 run = '''
 set -o pipefail
@@ -63,7 +63,7 @@ jq -r '(.resource_changes // [])[] | select(.change.actions == ["delete"]) | .ad
 
 [[candidates]]
 id = "contains-delete"
-about = "동작 목록에 delete가 들어 있으면 고른다. 교체는 delete와 create가 함께 있다"
+about = "`actions`에 `delete`가 들어 있는 리소스를 모두 고릅니다. 교체되는 리소스도 포함됩니다."
 tools = { jq = "jq --version" }
 run = '''
 set -o pipefail

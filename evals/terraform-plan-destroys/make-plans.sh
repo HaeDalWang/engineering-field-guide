@@ -1,5 +1,5 @@
 #!/bin/sh
-# data/의 plan을 만든 방법. 평가할 때는 돌리지 않는다. 다시 만들면 무작위 id와 시각만 달라진다.
+# data/의 plan을 만든 방법. 테스트할 때는 실행하지 않는다. 다시 만들면 무작위 id와 시각만 달라진다.
 # 사용법: sh make-plans.sh  (Terraform 1.14.7로 만들었다)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

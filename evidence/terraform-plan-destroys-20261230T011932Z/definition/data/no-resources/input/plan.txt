@@ -1,0 +1,6 @@
+
+Changes to Outputs:
+  + hello = "world"
+
+You can apply this plan to save these new output values to the Terraform
+state, without changing any real infrastructure.

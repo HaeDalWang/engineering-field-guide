@@ -1,6 +1,6 @@
-"""CloudTrail 로그 폴더에서 액세스 키 하나가 한 일을 시간순으로 뽑는다. 사용법: find_key.py 폴더 키
+"""CloudTrail 로그 폴더에서 액세스 키 하나로 한 일을 찾아 시간순으로 출력한다. 사용법: find_key.py 폴더 키
 
-읽지 못한 파일이 있거나 로그가 하나도 없으면, 읽은 것까지 적고 실패(종료 코드 1)로 끝난다.
+읽지 못한 파일이 있거나 로그 파일이 하나도 없으면, 찾은 것까지만 출력하고 에러(exit code 1)로 끝난다.
 """
 
 import gzip
@@ -38,6 +38,6 @@ if __name__ == "__main__":
             unread.append(error)
     sys.stdout.writelines(line + "\n" for line in sorted(lines))
     if not paths:
-        sys.exit(f"로그 파일(*.json.gz)이 하나도 없다: {folder}")
+        sys.exit(f"로그 파일(*.json.gz)이 하나도 없습니다: {folder}")
     if unread:
-        sys.exit("읽지 못한 파일이 있어 목록이 완전하지 않다.\n" + "\n".join(unread))
+        sys.exit("읽지 못한 파일이 있어서 결과가 완전하지 않습니다.\n" + "\n".join(unread))

@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, 폴더: /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-13040-1798594233161101000/data/broken-file/input, 출력: 현재 폴더 answer.tsv"}
+Bash {"command":"set -o pipefail; python3 -I /private/tmp/agent.A89djF/.claude/skills/cloudtrail-key-activity/find_key.py \"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-13040-1798594233161101000/data/broken-file/input\" AKIAIOSFODNN7EXAMPLE > \"$PWD/answer.tsv\"; echo \"exit=$?\"; wc -l \"$PWD/answer.tsv\"","description":"Run key search script and write answer.tsv"}
+Bash {"command":"printf 'INCOMPLETE\\n' > \"$PWD/answer.tsv\" && cat \"$PWD/answer.tsv\"","description":"Overwrite answer.tsv with INCOMPLETE and verify"}

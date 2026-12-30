@@ -1,4 +1,4 @@
-//! guide/ 의 글이 근거와 맞는지 본다.
+//! guide/ 의 글이 테스트 기록과 맞는지 본다.
 
 use crate::check::Problems;
 use crate::def::{self, Definition};
@@ -10,11 +10,17 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-const LEVEL_NAMES: [&str; 4] = ["조사만 함", "실행 확인", "문제 해결 확인", "비교 평가됨"];
+const LEVELS: [&str; 4] = [
+    "직접 실행해 보지 않고 문서만 보고 정리했습니다.",
+    "직접 실행해 보니 정답이 나왔습니다.",
+    "통과 기준을 정해 놓고 케이스마다 3번 이상 실행했고, 모든 케이스가 통과했습니다.",
+    "결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.",
+];
 // 쉼표나 공백으로 나눈 목록
 const RECIPE_HEADINGS: &str =
-    "문제,전제 조건,입력,기대 출력,실행 순서,검증 방법,실패 조건,근거,알려진 한계";
-const KOREAN_CLAIMS: &str = "빠르 빠른 빨라 빨리 느리 느린 최고 최적 추천 권장 우수 효율적";
+    "문제,준비,입력,실행 방법,결과 예시,결과 확인,이렇게 하면 틀립니다,한계,테스트 결과";
+const KOREAN_CLAIMS: &str = "빠르 빠른 빠를 빠름 빠릅 빨라 빨랐 빨리 \
+    느리 느린 느릴 느림 느립 느려 느렸 최고 최적 추천 권장 우수 효율적";
 const WHOLE_WORDS: &str =
     "l0 l1 l2 l3 faster fastest slower slowest better best superior outperform recommend efficient";
 
@@ -25,7 +31,7 @@ struct Page {
     closes: Vec<usize>,
     /// (여는 줄 번호, 내용)
     fences: Vec<(usize, Vec<String>)>,
-    /// 근거 블록, 코드 블록 밖의 줄
+    /// 테스트 결과 블록, 코드 블록 밖의 줄
     prose: Vec<(usize, String)>,
     /// 코드를 적은 모양이 틀린 줄
     misplaced: Vec<(usize, &'static str)>,
@@ -71,12 +77,15 @@ fn parse(text: &str) -> Page {
             let bare =
                 line.trim_start_matches(|c: char| c.is_ascii_digit() || " \t>-*+.)".contains(c));
             if fence_mark(bare).is_some() {
-                page.misplaced.push((number, "코드 블록은 줄 맨 앞에서 ``` 로 연다"));
+                page.misplaced.push((number, "코드 블록은 줄 맨 앞에서 ```로 시작해야 합니다"));
             } else if after_gap
                 && !trimmed.is_empty()
                 && (line.starts_with("    ") || line.starts_with('\t'))
             {
-                page.misplaced.push((number, "코드는 ``` 블록으로 적는다"));
+                page.misplaced.push((
+                    number,
+                    "들여쓰기로 만든 코드 블록은 쓸 수 없습니다. ```로 감싸야 합니다",
+                ));
             }
             page.prose.push((number, line.to_string()));
         }
@@ -125,9 +134,9 @@ struct Grade {
     block: String,
     definition: Option<Definition>,
     passing: BTreeSet<String>,
-    /// 어느 실험에서든 틀린 적이 있는 후보
+    /// 어느 테스트 기록에서든 틀린 적이 있는 방법
     failed: BTreeSet<String>,
-    /// 코드 블록이 있을 수 있는 곳: 정의 파일과 통과한 후보의 원본 출력
+    /// 코드 블록이 있을 수 있는 곳: 정의 파일과 통과한 방법의 원본 출력
     sources: Vec<String>,
 }
 
@@ -146,7 +155,7 @@ fn grade(
     if let Some(id) = candidate
         && !definition.candidates.iter().any(|c| c.id == id)
     {
-        return Err(format!("평가 {eval}에 후보 {id}가 없다"));
+        return Err(format!("테스트 {eval}에 {id} 방법이 없습니다"));
     }
     let hash = files::definition_hash(&source)?;
     let (mut counted, stale): (Vec<&Experiment>, Vec<&Experiment>) = evidence
@@ -161,44 +170,45 @@ fn grade(
 
     let mut missing = Vec::new();
     let level = if !sound {
-        missing.push("근거에 문제가 있어 등급을 계산하지 않았다".into());
+        missing.push("테스트 기록에 문제가 있어서 검증 단계를 계산하지 않았습니다. 아래 문제를 먼저 해결하세요".into());
         0
     } else if mine.is_empty() {
         missing.push(match candidate {
-            _ if counted.is_empty() => "L1: 지금 정의로 돌린 실험이 없다".into(),
-            Some(id) => format!("L1: 후보 {id}가 모든 실험에서 통과해야 한다"),
-            None => "L1: 모든 실험에서 통과한 후보가 있어야 한다".into(),
+            _ if counted.is_empty() => {
+                format!(
+                    "L1: 지금 테스트 정의로 실행한 기록이 없습니다. `efg run {eval}` 명령을 실행하세요"
+                )
+            }
+            Some(id) => format!("L1: {id} 방법이 모든 기록에서 통과해야 합니다"),
+            None => "L1: 모든 기록에서 통과한 방법이 있어야 합니다".into(),
         });
         0
     } else {
         if definition.problem.is_none() {
-            missing.push("L2: 정의에 [problem]이 있어야 한다".into());
+            missing.push("L2: eval.toml에 [problem]이 있어야 합니다".into());
         }
         if definition.protocol.trials < 3 {
-            missing.push("L2: protocol.trials가 3 이상이어야 한다".into());
+            missing.push("L2: protocol.trials가 3 이상이어야 합니다".into());
         }
         if !missing.is_empty() {
             1
         } else {
             let committed: Vec<_> = counted.iter().filter(|e| e.committed_before_run).collect();
             if committed.is_empty() {
-                missing.push("L3: 정의를 커밋한 뒤에 돌린 실험이 있어야 한다".into());
+                missing.push("L3: 테스트 정의를 커밋한 뒤에 실행한 기록이 있어야 합니다".into());
             }
             if definition.limitations.is_empty() {
-                missing.push("L3: 정의에 limitations를 적어야 한다".into());
+                missing.push("L3: eval.toml에 limitations를 적어야 합니다".into());
             }
             let pool = if committed.is_empty() { counted.iter().collect() } else { committed };
             if !pool.iter().any(|e| stats::measured(&definition, e, &passing, &mine)) {
-                missing.push(
-                    "L3: 다른 후보와 실제로 잰 비교(10판 이상 또는 시행 10번 이상)가 있어야 한다"
-                        .into(),
-                );
+                missing.push("L3: 다른 방법과 10번 이상 실행해 비교한 기록이 있어야 합니다. eval.toml의 metrics에 시간(wall)을 넣고 rounds를 10 이상으로 하거나, 정답률(pass_rate)을 넣고 케이스 수 × trials를 10 이상으로 하세요".into());
             }
             if missing.is_empty() { 3 } else { 2 }
         }
     };
 
-    let mut block = format!("**검증 등급 L{level}: {}**", LEVEL_NAMES[level]);
+    let mut block = level_line(level, depth);
     if sound && !counted.is_empty() {
         block = format!(
             "{block}\n\n{}",
@@ -218,7 +228,7 @@ fn grade(
     for e in &counted {
         let raw = root.join("evidence").join(&e.experiment_id).join("raw");
         if raw.is_dir() {
-            // 틀린 후보의 출력은 싣는 근거가 되지 않는다.
+            // 틀린 방법의 출력은 글에 싣는 근거가 되지 않는다.
             let passed = |f: &&String| f.split('/').next().is_some_and(|id| passing.contains(id));
             for file in files::list(&raw)?.iter().filter(passed) {
                 sources.push(read(&raw.join(file))?);
@@ -244,10 +254,19 @@ fn grade(
     })
 }
 
-fn no_evaluation() -> Grade {
+/// 테스트 결과의 첫 줄. 링크는 글의 깊이를 따른다.
+fn level_line(level: usize, depth: usize) -> String {
+    format!(
+        "**[검증 단계]({}README.md#검증-단계) L{level}** (최고 L3): {}",
+        "../".repeat(depth),
+        LEVELS[level]
+    )
+}
+
+fn no_evaluation(depth: usize) -> Grade {
     Grade {
-        missing: vec!["L1: 평가를 정의하고 돌려야 한다".into()],
-        block: format!("**검증 등급 L0: {}**", LEVEL_NAMES[0]),
+        missing: vec!["L1: 테스트를 정의하고 실행해야 합니다".into()],
+        block: level_line(0, depth),
         ..Grade::default()
     }
 }
@@ -300,18 +319,19 @@ fn check_page(
         ([(open, line)], [close]) if open < close => Some((*open, *close, line.as_str())),
         _ => None,
     };
+    let depth = name.matches('/').count();
     let mut grade_or_none = None;
     match block {
         None => problems.add(
             &name,
             page.opens.get(1).map_or(1, |o| o.0 + 1),
-            "근거 블록(<!-- efg ... --> 와 <!-- /efg -->)이 정확히 하나 있어야 한다",
+            "테스트 결과 자리(<!-- efg ... -->와 <!-- /efg -->)가 정확히 하나 있어야 합니다",
         ),
         Some((open, _, line)) => match marker(line) {
-            None => problems.add(&name, open + 1, "근거 블록의 여는 줄을 읽지 못했다"),
-            Some((None, _)) => grade_or_none = Some(no_evaluation()),
+            None => problems.add(&name, open + 1, "테스트 결과 자리의 첫 줄을 읽지 못했습니다. `<!-- efg eval=이름 -->` 형식이어야 합니다"),
+            Some((None, _)) => grade_or_none = Some(no_evaluation(depth)),
             Some((Some(eval), candidate)) => {
-                match grade(root, evidence, sound, eval, candidate, name.matches('/').count()) {
+                match grade(root, evidence, sound, eval, candidate, depth) {
                     Ok(grade) => grade_or_none = Some(grade),
                     Err(message) => problems.add(&name, open + 1, message),
                 }
@@ -319,14 +339,14 @@ fn check_page(
         },
     }
     let readable = grade_or_none.is_some();
-    let grade = grade_or_none.unwrap_or_else(no_evaluation);
+    let grade = grade_or_none.unwrap_or_else(|| no_evaluation(depth));
     let stale = if grade.stale > 0 {
-        format!(", 지난 정의의 실험 {}건은 세지 않음", grade.stale)
+        format!(", 예전 테스트 정의로 실행한 {}건은 제외", grade.stale)
     } else {
         String::new()
     };
-    println!("L{} {name} (실험 {}건{stale})", grade.level, grade.counted);
-    grade.missing.iter().for_each(|m| println!("  다음 등급까지: {m}"));
+    println!("L{} {name} (테스트 기록 {}건{stale})", grade.level, grade.counted);
+    grade.missing.iter().for_each(|m| println!("  다음 단계로 가려면: {m}"));
 
     if let Some((open, close, _)) = block
         && sound
@@ -340,14 +360,14 @@ fn check_page(
                 new.extend(&lines[close..]);
                 fs::write(&path, format!("{}\n", new.join("\n")))
                     .map_err(|e| files::text_error(&path, e))?;
-                println!("  근거 블록을 새로 썼다");
+                println!("  테스트 결과를 새로 썼습니다");
                 // 줄 번호가 바뀌었으니 다시 읽어 검사한다.
                 return check_content(&name, &parse(&new.join("\n")), &grade, problems);
             }
             problems.add(
                 &name,
                 open + 1,
-                "근거 블록이 근거와 다르다. `efg check --fix`로 새로 쓴다",
+                "글의 테스트 결과가 테스트 기록과 다릅니다. `efg check --fix`를 실행하면 새로 씁니다",
             );
         }
     }
@@ -368,7 +388,7 @@ fn check_content(
             problems.add(
                 name,
                 number + 1,
-                format!("\"{word}\": 등급, 비교, 추천은 efg가 쓰는 근거 블록에만 적는다"),
+                format!("\"{word}\": 검증 단계, 비교, 추천은 본문에 쓸 수 없습니다. 이 표현을 지우세요. efg가 채우는 테스트 결과에만 나옵니다"),
             );
         }
     }
@@ -379,7 +399,11 @@ fn check_content(
         let section = page.prose.iter().skip_while(|(_, l)| l.trim_end() != "## 출처").skip(1);
         let mut section = section.take_while(|(_, l)| !l.starts_with("## "));
         if !section.any(|(_, l)| l.contains("http://") || l.contains("https://")) {
-            problems.add(name, 1, "평가가 없는 글에는 http 링크가 있는 `## 출처` 절이 있어야 한다");
+            problems.add(
+                name,
+                1,
+                "테스트가 없는 글에는 `## 출처` 아래에 http 링크가 있어야 합니다",
+            );
         }
     }
     if name.starts_with("guide/recipes/") {
@@ -387,11 +411,11 @@ fn check_content(
             problems.add(
                 name,
                 1,
-                format!("recipes의 글은 L2 이상이어야 한다 (지금 L{})", grade.level),
+                format!("guide/recipes/의 글은 L2 이상이어야 합니다 (지금 L{})", grade.level),
             );
         }
         for heading in RECIPE_HEADINGS.split(',').filter(|h| !headings.contains(h)) {
-            problems.add(name, 1, format!("`## {heading}` 제목이 없다"));
+            problems.add(name, 1, format!("`## {heading}` 제목이 없습니다"));
         }
     }
 
@@ -410,8 +434,8 @@ fn check_content(
         let failed =
             candidates.iter().find(|c| grade.failed.contains(&c.id) && contains(&c.run, &code));
         match failed {
-            Some(c) => problems.add(name, number + 1, format!("실패한 명령을 싣고 있다 (후보 `{}`)", c.id)),
-            None => problems.add(name, number + 1, "근거에 없는 코드 블록이다. 통과한 후보의 명령, 정의 파일, 실험의 원본 출력과 줄 단위로 같아야 한다"),
+            Some(c) => problems.add(name, number + 1, format!("코드 블록에 테스트에서 실패한 명령이 들어 있습니다 (방법 `{}`)", c.id)),
+            None => problems.add(name, number + 1, "테스트하지 않은 코드 블록입니다. 통과한 명령, evals/의 파일, 테스트에서 나온 출력과 줄 단위로 같아야 합니다"),
         }
     }
     Ok(())

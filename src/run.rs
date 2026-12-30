@@ -1,4 +1,4 @@
-//! `efg run`: 정의를 복사해 데이터를 만들고, 후보를 돌리고, 근거를 남긴다.
+//! `efg run`: 정의를 복사해 데이터를 만들고, 방법을 실행하고, 테스트 기록을 남긴다.
 
 use crate::def::{self, Candidate, Case, Definition, Expect};
 use crate::exec::{self, Outcome};
@@ -30,11 +30,11 @@ impl Drop for TempDir {
 struct Session {
     definition: Definition,
     work: PathBuf,
-    /// 후보의 작업 폴더에 복사할 정의 파일 (eval.toml, expected.txt 제외)
+    /// 방법마다 새로 만드는 작업 폴더에 복사할 정의 파일 (eval.toml, expected.txt 제외)
     visible: Vec<String>,
     expected: BTreeMap<String, Vec<u8>>,
     inputs: Vec<CaseInput>,
-    /// 만들고 있는 근거 폴더
+    /// 만들고 있는 기록 폴더
     record: PathBuf,
     /// 기록에서 지울 값과 대신 적을 말
     secrets: Vec<(String, String)>,
@@ -51,7 +51,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     let destination = root.join("evidence").join(&experiment_id);
     if destination.exists() {
         return Err(format!(
-            "{experiment_id} 근거가 이미 있다. 덮어쓰지 않는다. 1초 뒤에 다시 실행한다."
+            "{experiment_id} 기록이 이미 있습니다. 이름에 초 단위 시각이 들어가므로 1초 뒤에 다시 실행하세요."
         ));
     }
     exec::catch_signals();
@@ -71,7 +71,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     let (git_commit, committed_before_run) = git_state(root, &source, &links);
     let mut environment = environment(&definition)?;
 
-    // 정답이 든 파일은 작업 폴더에 남기지 않는다. 근거를 쓸 때 메모리에서 되살린다.
+    // 정답이 든 파일은 작업 폴더에 남기지 않는다. 테스트 기록을 쓸 때 메모리에서 되살린다.
     let mut answers = BTreeMap::new();
     for file in all.iter().filter(|f| is_answer(f)) {
         answers.insert(
@@ -107,7 +107,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     if candidates.iter().all(|c| c.status == Status::Unavailable) {
         let reasons: Vec<String> =
             candidates.iter().map(|c| format!("{}: {}", c.id, c.reasons.join(" "))).collect();
-        return Err(format!("실행할 수 있는 후보가 없다.\n{}", reasons.join("\n")));
+        return Err(format!("실행할 수 있는 방법이 없습니다.\n{}", reasons.join("\n")));
     }
     // 끝까지 가지 못하면 이 폴더는 지워진다.
     let evidence = root.join("evidence");
@@ -116,7 +116,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     let _record = TempDir(session.record.clone());
     session.trials(&mut candidates)?;
     session.rounds(&mut candidates)?;
-    session.verify_inputs("후보 중 하나")?;
+    session.verify_inputs("방법 중 하나")?;
     environment.memory_floor_bytes = runner_peak_memory();
     for candidate in candidates.iter_mut().filter(|c| c.status != Status::Unavailable) {
         (candidate.status, candidate.reasons) = judge::status(&session.definition, candidate);
@@ -145,7 +145,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     };
     session.write_evidence(&experiment, &answers, &destination)?;
     println!(
-        "{}\n근거: {}",
+        "{}\n테스트 기록: {}",
         report::summary_of_one(&session.definition, &experiment),
         destination.display()
     );
@@ -219,18 +219,22 @@ impl Session {
         let declared = self.definition.dataset.sha256.to_lowercase();
         if actual != declared {
             return Err(format!(
-                "데이터 해시가 다르다.\n  정의에 적힌 값: {declared}\n  만든 데이터:    {actual}"
+                "테스트 데이터의 해시가 eval.toml과 다릅니다.\n  eval.toml에 적힌 값: {declared}\n  지금 만든 데이터:    {actual}\n일부러 바꿨으면 eval.toml의 dataset.sha256을 새 값으로 고치세요."
             ));
         }
         for case in &self.definition.cases {
             let dir = data.join(&case.id);
             if !dir.join("input").is_dir() {
-                return Err(format!("데이터에 {}/input/ 폴더가 없다.", case.id));
+                return Err(format!(
+                    "테스트 데이터에 {}/input/ 폴더가 없습니다. 데이터를 만드는 명령(dataset.generate)을 확인하세요.",
+                    case.id
+                ));
             }
             if case.expect == Expect::Match {
                 let path = dir.join("expected.txt");
-                let answer = fs::read(&path)
-                    .map_err(|_| format!("데이터에 {}/expected.txt 가 없다.", case.id))?;
+                let answer = fs::read(&path).map_err(|_| {
+                    format!("테스트 데이터에 {}/expected.txt 파일이 없습니다. 데이터를 만드는 명령(dataset.generate)을 확인하세요.", case.id)
+                })?;
                 self.expected.insert(case.id.clone(), answer);
             }
         }
@@ -266,7 +270,7 @@ impl Session {
         let (outcome, _, stderr) = self.setup(command, files, env)?;
         if outcome.timed_out || outcome.exit_code != 0 {
             return Err(format!(
-                "{name} 실패 (종료 코드 {}):\n{}",
+                "{name} 실패 (exit code {}):\n{}",
                 outcome.exit_code,
                 stderr.trim()
             ));
@@ -293,7 +297,9 @@ impl Session {
                             version: self.redact(line.trim()),
                         });
                     }
-                    _ => reasons.push(format!("도구 `{name}`의 버전 명령이 실패했다.")),
+                    _ => reasons.push(format!(
+                        "`{name}`의 버전을 확인하지 못했습니다. 설치되어 있는지 확인하세요."
+                    )),
                 }
             }
             let status = if reasons.is_empty() { Status::Passed } else { Status::Unavailable };
@@ -337,7 +343,7 @@ impl Session {
         Ok(())
     }
 
-    /// 후보를 케이스 하나에 한 번 돌리고 채점한다. run_name은 시행 번호 또는 round<k>.
+    /// 방법을 케이스 하나에 한 번 실행하고 채점한다. run_name은 실행 번호 또는 round<k>.
     fn execute(
         &self,
         candidate: &Candidate,
@@ -346,7 +352,7 @@ impl Session {
     ) -> Result<(Outcome, judge::Verdict, Reported), String> {
         let dir = self.fresh_dir(&self.visible)?;
         let metrics = dir.0.join("metrics.json");
-        // 도는 동안은 작업 폴더에 쓴다. 컨테이너의 마운트한 폴더는 느려서 시간이 달라진다.
+        // 실행되는 동안은 작업 폴더에 쓴다. 컨테이너의 마운트한 폴더는 느려서 시간이 달라진다.
         let out = dir.0.with_extension("out");
         let err = dir.0.with_extension("err");
         let env = self.env(
@@ -368,7 +374,7 @@ impl Session {
         self.redact_file(&out, answer)?;
         self.redact_file(&err, b"")?;
         let verdict = judge::judge(case, answer, &out, outcome.exit_code, outcome.timed_out)?;
-        // 끝난 실행의 출력은 작업 폴더에 남기지 않는다(다음 후보가 읽거나 고친다). 맞은 판의 것은 버린다.
+        // 끝난 실행의 출력은 작업 폴더에 남기지 않는다(다음 방법이 읽거나 고친다). 맞은 시간 측정 회차의 출력은 버린다.
         let keep = !run_name.starts_with("round") || !verdict.pass;
         for (file, stream) in [(&out, "out"), (&err, "err")] {
             if keep {
@@ -398,7 +404,7 @@ impl Session {
         let before = self.inputs.iter().find(|i| i.case == case).map(|i| i.input_sha256.as_str());
         if files::tree_hash(&self.input(case)).ok().as_deref() != before {
             return Err(format!(
-                "{who}이(가) 케이스 `{case}`의 입력을 바꿨다. 다른 후보가 같은 입력을 받을 수 없어 실험을 멈춘다."
+                "{who}이(가) 케이스 `{case}`의 입력 파일을 바꿨습니다. 다른 방법도 같은 입력을 써야 하므로 테스트를 멈춥니다. 입력 파일을 바꾸지 않게 명령을 고치세요."
             ));
         }
         Ok(())
@@ -434,11 +440,11 @@ impl Session {
                 }
                 let (trial, case, index) = jobs[n];
                 let candidate = &d.candidates[index];
-                eprintln!("시행 {trial}/{} · {} · {}", d.protocol.trials, case.id, candidate.id);
+                eprintln!("실행 {trial}/{} · {} · {}", d.protocol.trials, case.id, candidate.id);
                 let result = self.execute(candidate, case, &trial.to_string()).and_then(
                     |(o, v, reported)| {
                         if !parallel {
-                            self.verify_input(&case.id, &format!("후보 `{}`", candidate.id))?;
+                            self.verify_input(&case.id, &format!("방법 `{}`", candidate.id))?;
                         }
                         Ok(Trial {
                             case: case.id.clone(),
@@ -459,7 +465,7 @@ impl Session {
                     },
                 );
                 stop.fetch_or(result.is_err(), Ordering::SeqCst);
-                done.lock().expect("작업 스레드가 죽었다").push((n, result));
+                done.lock().expect("작업 스레드가 죽었습니다").push((n, result));
             }
         };
         std::thread::scope(|scope| {
@@ -472,7 +478,7 @@ impl Session {
         let done = done.into_iter().map(|(n, result)| Ok((jobs[n].2, result?)));
         let done = done.collect::<Result<Vec<_>, String>>()?;
         let ran: Vec<&str> = available.iter().map(|&i| d.candidates[i].id.as_str()).collect();
-        self.verify_inputs(&format!("후보 {} 중 하나", ran.join(", ")))?;
+        self.verify_inputs(&format!("방법 {} 중 하나", ran.join(", ")))?;
         for (index, trial) in done {
             records[index].trials.push(trial);
         }
@@ -496,10 +502,13 @@ impl Session {
                 order.rotate_left(round as usize % running.len());
                 for index in order {
                     let candidate = &d.candidates[index];
-                    eprintln!("판 {round}/{} · {} · {}", d.protocol.rounds, case.id, candidate.id);
+                    eprintln!(
+                        "시간 측정 {round}/{} · {} · {}",
+                        d.protocol.rounds, case.id, candidate.id
+                    );
                     let name = format!("round{round}");
                     let (o, v, _) = self.execute(candidate, case, &name)?;
-                    self.verify_input(&case.id, &format!("후보 `{}`", candidate.id))?;
+                    self.verify_input(&case.id, &format!("방법 `{}`", candidate.id))?;
                     records[index].rounds.push(Round {
                         case: case.id.clone(),
                         round,
@@ -541,7 +550,7 @@ impl Session {
             write(&format!("definition/{file}"), body)?;
         }
         if files::tree_hash(&definition)? != experiment.definition_sha256 {
-            return Err("실행 중에 정의 복사본이 바뀌었다. 근거를 남기지 않는다.".into());
+            return Err("실행 중에 테스트 정의가 바뀌었습니다. 결과를 저장하지 않습니다.".into());
         }
         for case in &self.definition.cases {
             if let Some(answer) = self.expected.get(&case.id) {
@@ -554,10 +563,10 @@ impl Session {
         let sums = files::manifest(&self.record, &files::list_evidence(&self.record)?)?;
         write("SHA256SUMS", sums.as_bytes())?;
         if exec::interrupted() {
-            return Err("중단됐다.".into());
+            return Err("중단됐습니다.".into());
         }
         if destination.exists() {
-            return Err("같은 이름의 근거가 이미 있다. 덮어쓰지 않는다.".into());
+            return Err("같은 이름의 기록이 이미 있습니다. 덮어쓰지 않습니다.".into());
         }
         fs::rename(&self.record, destination).map_err(|e| text_error(destination, e))
     }
@@ -570,7 +579,7 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 
 fn utc_now() -> Result<String, String> {
     output("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"])
-        .ok_or_else(|| "date -u 를 실행하지 못했다.".into())
+        .ok_or_else(|| "date -u 를 실행하지 못했습니다.".into())
 }
 
 fn git_state(root: &Path, source: &Path, links: &[PathBuf]) -> (Option<String>, bool) {
@@ -592,7 +601,7 @@ fn git_state(root: &Path, source: &Path, links: &[PathBuf]) -> (Option<String>, 
     (commit, committed)
 }
 
-/// 지금까지 실행기가 쓴 최대 메모리. 후보를 다 돌린 뒤에 읽어야 모든 실행의 바닥값을 덮는다.
+/// 지금까지 efg가 쓴 최대 메모리. 방법을 모두 실행한 뒤에 읽어야 모든 실행의 최솟값으로 쓸 수 있다.
 fn runner_peak_memory() -> u64 {
     let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
     let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"));
@@ -633,7 +642,7 @@ fn environment(definition: &Definition) -> Result<Environment, String> {
     let mut load = [0.0f64; 3];
     unsafe { libc::getloadavg(load.as_mut_ptr(), 3) };
     let home = std::env::var("HOME").ok().filter(|h| h.len() >= 4);
-    let bash = output("bash", &["--version"]).ok_or("bash가 없다.")?;
+    let bash = output("bash", &["--version"]).ok_or("bash가 없습니다.")?;
     let unknown = || "알 수 없음".to_string();
     Ok(Environment {
         os_name: os_name.unwrap_or_else(unknown),

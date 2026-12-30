@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>efg 작동 원리</title>
+<title>efg는 어떻게 동작하나</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -33,6 +33,10 @@
   .card p, .card ul { margin: .4rem 0; }
   .card ul { padding-left: 1.2rem; }
   .card .src { font-size: .8rem; color: var(--muted); }
+  .card table { border-collapse: collapse; margin: .5rem 0; font-size: .85rem; }
+  .card th, .card td { border: 1px solid var(--line); padding: .3rem .6rem; text-align: left; }
+  .card th { background: rgba(45,49,66,.06); font-weight: 600; }
+  .scroll { overflow-x: auto; }
   details { margin: .5rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .7rem 1rem; }
   summary { cursor: pointer; font-size: .95rem; }
   details p { margin-top: .5rem; }
@@ -43,60 +47,60 @@
 <body>
 <main>
 <p class="eyebrow">Engineering Field Guide · 2026-12-30 기준</p>
-<h1>efg는 근거 없는 말을 어떻게 막나</h1>
-<p class="lead">글에 적힌 등급, "가장 빠르다"는 문장, 명령어가 실제 실험 결과와 다르면 <code>efg check</code>가 실패한다.</p>
+<h1>efg는 어떻게 동작하나</h1>
+<p class="lead">글에 적힌 검증 단계, 비교 결과, 명령어가 실제 테스트 기록과 다르면 이 저장소의 검사 도구인 <code>efg check</code>에서 에러가 납니다.</p>
 
 <div class="pitch">
-  <b>30초 설명 (남에게 이렇게 말하면 된다)</b>
+  <b>30초 설명</b>
   <ol>
-    <li>명령어 글은 빠르다고만 말하고, 맞는 답을 내는지는 보여 주지 않는다. 실제로 돌려 보니 짧은 로그 검색 한 줄은 30건을 하나도 못 찾고도 오류 없이 끝났다.</li>
-    <li><code>efg run</code>은 정답을 아는 자료로 여러 방법을 돌려 채점하고, 맞힌 방법만 시간을 잰다. 틀린 방법의 출력까지 모두 <code>evidence/</code>에 남긴다.</li>
-    <li><code>efg check</code>는 남은 출력을 다시 채점하고, 글이 그 결과와 같은지 본다.</li>
+    <li>명령어를 소개하는 글에는 정답이 나오는지 보여 주지 않는 경우가 있습니다. 실제로 짧은 로그 검색 명령을 돌려 보니 30건을 하나도 못 찾고도 에러 없이 끝났습니다.</li>
+    <li><code>efg run</code>은 정답을 미리 만들어 둔 테스트 데이터로 비교할 여러 방법을 실행해 채점하고, 통과한 방법만 시간을 측정합니다. 실패한 방법의 출력까지 <code>evidence/</code> 폴더의 테스트 기록에 모두 저장합니다.</li>
+    <li><code>efg check</code>는 저장된 출력을 다시 채점하고, 글에 적힌 결과가 테스트 기록과 같은지 검사합니다.</li>
   </ol>
 </div>
 
-<h2><span class="n">1</span>구성도</h2>
+<h2><span class="n">1</span>전체 흐름</h2>
 <div class="diagram" role="region" aria-label="efg 구성도. 좁은 화면에서는 가로로 스크롤" tabindex="0">
 <svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" font-family="'Apple SD Gothic Neo','Noto Sans KR',sans-serif">
   <title id="t">efg 구성도</title>
-  <desc id="d">왼쪽부터 정의 파일, efg run, 근거 폴더, 글 순서로 이어진다. 정의를 먼저 커밋하고 efg run이 정답 확인과 시간 재기를 차례로 한다. 틀린 후보는 시간을 재지 않고 근거 폴더로 간다. efg check는 근거를 다시 채점하고, 글이 근거와 다르면 실패한다. efg check --fix는 글의 근거 블록을 새로 쓴다.</desc>
+  <desc id="d">왼쪽부터 테스트 정의, efg run, 테스트 기록, 글 순서로 이어집니다. 테스트 정의를 커밋한 뒤 efg run을 실행하면 정답 비교와 시간 측정을 차례로 합니다. 실패한 방법은 시간을 측정하지 않고 결과만 테스트 기록에 저장합니다. efg check는 기록을 다시 채점하고, 글이 기록과 다르면 에러를 냅니다. efg check --fix는 글의 테스트 결과를 새로 씁니다.</desc>
   <defs>
     <marker id="a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2d3142"/></marker>
     <marker id="r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#bf4520"/></marker>
   </defs>
   <rect width="960" height="440" fill="#ffffff"/>
 
-  <!-- 정의 -->
+  <!-- 테스트 정의 -->
   <rect x="24" y="40" width="200" height="186" rx="8" fill="#f5f5f5" stroke="#4f5d75"/>
-  <text x="40" y="66" font-size="14" font-weight="700" fill="#2d3142">정의 (사람이 쓴다)</text>
+  <text x="40" y="66" font-size="14" font-weight="700" fill="#2d3142">테스트 정의 (사람이 작성)</text>
   <text x="40" y="88" font-size="12" fill="#4f5d75" font-family="ui-monospace,Menlo,monospace">evals/…/eval.toml</text>
-  <text x="40" y="116" font-size="12.5" fill="#2d3142">문제와 실패 조건</text>
-  <text x="40" y="138" font-size="12.5" fill="#2d3142">자료와 정답</text>
-  <text x="40" y="160" font-size="12.5" fill="#2d3142">비교할 명령들</text>
-  <text x="40" y="182" font-size="12.5" fill="#2d3142">재는 값과 그 이유</text>
-  <text x="40" y="210" font-size="12.5" font-weight="600" fill="#bf4520">돌리기 전에 커밋</text>
+  <text x="40" y="116" font-size="12.5" fill="#2d3142">문제와 통과 기준</text>
+  <text x="40" y="138" font-size="12.5" fill="#2d3142">테스트 데이터와 정답</text>
+  <text x="40" y="160" font-size="12.5" fill="#2d3142">비교할 명령</text>
+  <text x="40" y="182" font-size="12.5" fill="#2d3142">무엇을 왜 측정하는지</text>
+  <text x="40" y="210" font-size="12.5" font-weight="600" fill="#bf4520">실행하기 전에 커밋</text>
 
   <!-- run -->
   <rect x="272" y="40" width="236" height="292" rx="8" fill="none" stroke="#2d3142" stroke-width="1.3"/>
   <text x="288" y="66" font-size="14" font-weight="700" fill="#2d3142" font-family="ui-monospace,Menlo,monospace">efg run</text>
   <rect x="288" y="80" width="204" height="62" rx="6" fill="#f5f5f5" stroke="#4f5d75"/>
-  <text x="302" y="104" font-size="13" font-weight="600" fill="#2d3142">자료 만들기</text>
-  <text x="302" y="126" font-size="12" fill="#4f5d75">해시가 다르면 멈춤</text>
+  <text x="302" y="104" font-size="13" font-weight="600" fill="#2d3142">테스트 데이터 만들기</text>
+  <text x="302" y="126" font-size="12" fill="#4f5d75">해시가 다르면 중단</text>
   <rect x="288" y="162" width="204" height="62" rx="6" fill="#f5f5f5" stroke="#4f5d75"/>
-  <text x="302" y="186" font-size="13" font-weight="600" fill="#2d3142">정답 확인</text>
-  <text x="302" y="208" font-size="12" fill="#4f5d75">모든 상황을 여러 번</text>
+  <text x="302" y="186" font-size="13" font-weight="600" fill="#2d3142">정답 비교</text>
+  <text x="302" y="208" font-size="12" fill="#4f5d75">케이스마다 여러 번 실행</text>
   <rect x="288" y="252" width="204" height="62" rx="6" fill="#f5f5f5" stroke="#4f5d75"/>
-  <text x="302" y="276" font-size="13" font-weight="600" fill="#2d3142">시간 재기</text>
-  <text x="302" y="298" font-size="12" fill="#4f5d75">맞힌 것만, 번갈아 가며</text>
+  <text x="302" y="276" font-size="13" font-weight="600" fill="#2d3142">시간 측정</text>
+  <text x="302" y="298" font-size="12" fill="#4f5d75">통과한 방법만, 번갈아 실행</text>
   <line x1="390" y1="142" x2="390" y2="160" stroke="#2d3142" marker-end="url(#a)"/>
   <line x1="390" y1="224" x2="390" y2="250" stroke="#2d3142" marker-end="url(#a)"/>
   <line x1="224" y1="110" x2="286" y2="110" stroke="#2d3142" marker-end="url(#a)"/>
 
-  <!-- 근거 -->
+  <!-- 테스트 기록 -->
   <rect x="564" y="40" width="170" height="292" rx="8" fill="#f5f5f5" stroke="#4f5d75"/>
-  <text x="580" y="66" font-size="14" font-weight="700" fill="#2d3142">근거</text>
+  <text x="580" y="66" font-size="14" font-weight="700" fill="#2d3142">테스트 기록</text>
   <text x="580" y="88" font-size="12" fill="#4f5d75" font-family="ui-monospace,Menlo,monospace">evidence/…</text>
-  <text x="580" y="118" font-size="12.5" fill="#2d3142">원본 출력 전부</text>
+  <text x="580" y="118" font-size="12.5" fill="#2d3142">출력 전부</text>
   <text x="580" y="140" font-size="12.5" fill="#2d3142">그때의 정의와 정답</text>
   <text x="580" y="162" font-size="12.5" fill="#2d3142">result.json</text>
   <text x="580" y="184" font-size="12.5" fill="#2d3142">report.md</text>
@@ -104,82 +108,83 @@
   <text x="580" y="298" font-size="12.5" font-weight="600" fill="#bf4520">고치거나 지우지 않음</text>
   <line x1="492" y1="283" x2="562" y2="283" stroke="#2d3142" marker-end="url(#a)"/>
   <path d="M492 193 H562" stroke="#bf4520" fill="none" stroke-dasharray="5 4" marker-end="url(#r)"/>
-  <text x="527" y="180" font-size="12" fill="#bf4520" text-anchor="middle">틀림</text>
+  <text x="527" y="180" font-size="12" fill="#bf4520" text-anchor="middle">실패</text>
 
   <!-- 글 -->
   <rect x="786" y="40" width="150" height="292" rx="8" fill="#f5f5f5" stroke="#4f5d75"/>
   <text x="802" y="66" font-size="14" font-weight="700" fill="#2d3142">글</text>
   <text x="802" y="88" font-size="12" fill="#4f5d75" font-family="ui-monospace,Menlo,monospace">guide/…</text>
-  <text x="802" y="118" font-size="12.5" fill="#2d3142">문제와 순서는</text>
+  <text x="802" y="118" font-size="12.5" fill="#2d3142">설명은</text>
   <text x="802" y="138" font-size="12.5" fill="#2d3142">사람이 쓴다</text>
-  <text x="802" y="180" font-size="12.5" fill="#2d3142">등급과 비교는</text>
-  <text x="802" y="200" font-size="12.5" fill="#2d3142">efg가 쓴다</text>
+  <text x="802" y="180" font-size="12.5" fill="#2d3142">테스트 결과는</text>
+  <text x="802" y="200" font-size="12.5" fill="#2d3142">efg가 채운다</text>
 
   <!-- check -->
   <rect x="564" y="362" width="372" height="62" rx="8" fill="none" stroke="#2d3142" stroke-width="1.3"/>
   <text x="580" y="387" font-size="14" font-weight="700" fill="#2d3142" font-family="ui-monospace,Menlo,monospace">efg check</text>
-  <text x="718" y="387" font-size="12.5" fill="#4f5d75">다시 채점하고, 글과 다르면 실패</text>
+  <text x="718" y="387" font-size="12.5" fill="#4f5d75">다시 채점하고, 글과 다르면 에러</text>
   <text x="580" y="411" font-size="14" font-weight="700" fill="#2d3142" font-family="ui-monospace,Menlo,monospace">efg check --fix</text>
-  <text x="718" y="411" font-size="12.5" fill="#4f5d75">글의 등급과 비교를 새로 쓴다</text>
+  <text x="718" y="411" font-size="12.5" fill="#4f5d75">글의 테스트 결과를 새로 쓴다</text>
   <line x1="649" y1="332" x2="649" y2="360" stroke="#2d3142" marker-end="url(#a)"/>
   <line x1="861" y1="362" x2="861" y2="334" stroke="#2d3142" marker-end="url(#a)"/>
 </svg>
 </div>
-<p class="scroll-hint">그림은 옆으로 밀어서 본다.</p>
+<p class="scroll-hint">그림은 옆으로 밀어서 볼 수 있습니다.</p>
 
-<h2><span class="n">2</span>결정마다 왜 이렇게 했나</h2>
+<h2><span class="n">2</span>왜 이렇게 만들었나</h2>
 
 <div class="card">
-  <h3>틀린 답을 낸 방법은 어떻게 되나?</h3>
+  <h3>정답이 안 나온 방법도 실행 시간을 측정하나요?</h3>
   <pre>rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | select(.userIdentity.accessKeyId == $key)
   | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' | sort -u
 
-로그 폴더가 *.gz를 무시하는 git 저장소 안에 있다 → 30건 중 30건을 빠뜨리고도 정상 종료했다.</pre>
-  <p>답이 틀리면 시간을 재지 않는다. 그래서 이 명령이 몇 초 걸렸는지는 보고서 어디에도 없다. 답이 맞으면 시간을 재고, 시간을 잰 실행의 답도 매번 다시 채점한다. 그때 한 번이라도 틀리면 비교에서 뺀다.</p>
-  <p><b>이유.</b> 출력을 보지 않는 측정 도구에서는 실패가 1등이 된다. 이 프로젝트를 만들다가 DuckDB가 실행조차 안 된 적이 있는데, 그때 잰 시간이 0.00초였다.</p>
+`.gitignore`에 걸린 로그: 정답 30건이 하나도 나오지 않았습니다 (exit code 0)</pre>
+  <p>정답이 나오지 않은 방법은 시간을 측정하지 않습니다. 그래서 위 명령이 몇 초 걸렸는지는 테스트 기록 어디에도 없습니다. 통과한 방법만 시간을 측정하며, 그때 나온 출력도 매번 채점해 한 번이라도 틀리면 실패로 처리하고 비교에서 뺍니다.</p>
+  <p><b>이유.</b> 출력을 확인하지 않고 시간만 측정하면 실행에 실패한 명령이 가장 빠르게 나옵니다. 이 프로젝트를 만들다가 DuckDB가 실행조차 안 된 적이 있는데, 그때 측정된 시간이 0.00초였습니다.</p>
 </div>
 
 <div class="card">
-  <h3>"가장 빠른 방법"이라는 문장은 언제 나오나?</h3>
-  <pre>시간: 가장 빠른 방법은 `python`(0.17초), 다음은 `rg-jq`(0.24초). 20판을 모두 이겼다.</pre>
-  <p>한 판에 모든 방법을 한 번씩 돌리고, 같은 판끼리만 견준다. 우연히 그렇게 될 확률이 1%보다 작으면 문장이 나온다. 10판이면 모두 이겨야 하고, 20판이면 17판을 이겨야 한다. 못 미치면 "뚜렷한 1등이 없다"가 나온다.</p>
-  <p><b>이유.</b> 시험할 때 <code>python</code>은 10판 중 9판을 이기고 마지막 판에서만 0.51초로 튀었다. 평균으로 견주면 이런 한 번이 순위를 바꾼다. 승패로 세면 한 판을 진 것으로 끝난다.</p>
+  <h3>어떤 기준을 넘어야 1위로 표시하나요?</h3>
+  <div class="scroll"><table><tr><th>방법</th><th>시간: 키 이벤트가 적은 로그</th><th>시간: 키 이벤트가 많은 로그</th></tr><tr><td><code>jq</code></td><td>1.13초</td><td>1.30초</td></tr><tr><td><code>rg-jq</code></td><td>0.37초</td><td>1.76초</td></tr><tr><td><code>duckdb</code></td><td>0.88초</td><td>1.18초</td></tr><tr><td><code>python</code></td><td><b>0.22초</b></td><td><b>0.32초</b></td></tr></table></div>
+  <p>이 테스트에서는 모든 방법을 한 번씩 번갈아 실행하는 과정을 20번 반복하고, 같은 회차끼리만 비교했습니다. 다른 방법 하나하나와 비교해서 모두 20번 중 17번 이상 앞서면 위 표처럼 1위로 굵게 표시합니다. 10번만 반복하는 테스트라면 10번 모두 앞서야 합니다. 기준에 못 미치면 굵은 숫자 없이 "뚜렷한 1위가 없습니다"라고 적습니다.</p>
+  <p><b>이유.</b> 시험 삼아 10번 측정했을 때 <code>python</code>은 9번 가장 빨랐고 마지막 한 번만 0.51초로 튀었습니다. 평균으로 비교하면 이런 한 번이 순위를 바꿀 수 있지만, 앞선 횟수로 세면 한 번 진 것으로 끝납니다. 17번이라는 기준은 부호 검정에 따른 것으로, 두 방법의 속도가 같은데 우연히 17번 이상 앞설 확률은 1%보다 작습니다.</p>
 </div>
 
 <div class="card">
-  <h3>누가 결과 파일을 고치면?</h3>
+  <h3>누군가 테스트 기록을 고치면 잡아낼 수 있나요?</h3>
   <pre>출력 파일을 고쳤을 때
-evidence/cloudtrail-key-activity-…:1: raw/rg-jq-short/gitignored.1.out: 파일이 바뀌었다
+evidence/cloudtrail-key-activity-…:1: raw/rg-jq-short/gitignored.1.out: 파일이 바뀌었습니다
 
-틀린 결과를 맞았다고 고치고 해시도 새로 계산했을 때
-evidence/cloudtrail-key-activity-…:1: rg-jq-short broken-file 시행 1: 다시 채점한 결과가 기록과 다르다
+실패를 통과로 고치고 해시도 다시 계산했을 때
+evidence/cloudtrail-key-activity-…:1: rg-jq-short broken-file 실행 1: 다시 채점한 결과가 기록과 다릅니다
 
-실패한 실험을 지우고 커밋했을 때
-evidence/cloudtrail-key-activity-…/result.json:1: 커밋한 근거를 고치거나 지운 기록이 git에 있다</pre>
-  <p>출력 파일을 고치면 해시(SHA-256)가 달라진다. 틀린 결과를 맞았다고 고치고 해시까지 새로 계산하면, 남은 출력을 다시 채점했을 때 어긋난다. 실패한 실험을 지우고 커밋하면 git 기록에 남는다.</p>
-  <p><b>못 잡는 것.</b> 커밋하기 전에 지운 실험과, 처음부터 출력까지 통째로 꾸민 근거는 알 수 없다. 그때는 <code>efg run</code>으로 다시 돌려 보는 것이 유일한 확인이다.</p>
+실패한 기록을 지우고 커밋했을 때
+evidence/cloudtrail-key-activity-…/result.json:1: 커밋한 테스트 기록을 고치거나 지운 커밋이 있습니다</pre>
+  <p>출력 파일을 고치면 저장된 SHA-256 해시와 달라져 위 첫 번째 에러가 납니다. 실패를 통과로 고치고 해시까지 다시 계산해도 저장된 출력을 다시 채점하면 결과가 달라 두 번째 에러가 납니다. 실패한 테스트 기록을 지우고 커밋하면 git 기록에 남아 세 번째 에러가 납니다.</p>
+  <p><b>못 막는 것.</b> 커밋하기 전에 지운 기록과 처음부터 출력까지 가짜로 만든 기록은 <code>efg check</code>로 알 수 없습니다. 그때는 <code>efg run</code>으로 다시 돌려 보는 것이 유일한 확인 방법입니다.</p>
 </div>
 
 <div class="card">
-  <h3>등급은 누가 정하나?</h3>
+  <h3>L0부터 L3까지의 검증 단계는 누가 정하나요?</h3>
   <pre>&lt;!-- efg eval=cloudtrail-key-activity --&gt;
-**검증 등급 L3: 비교 평가됨**
+**[검증 단계](../../README.md#검증-단계) L3** (최고 L3): 결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.
+…
 &lt;!-- /efg --&gt;</pre>
-  <p>사람은 첫 줄과 마지막 줄만 쓴다. 가운데는 <code>efg check --fix</code>가 채운다. 등급을 손으로 고치거나 본문에 "빠르다"고 적으면 이렇게 막힌다.</p>
-  <pre>guide/recipes/terraform-plan-destroys.md:48: 근거 블록이 근거와 다르다. `efg check --fix`로 새로 쓴다
-guide/recipes/cloudtrail-key-activity.md:6: "빠르": 등급, 비교, 추천은 efg가 쓰는 근거 블록에만 적는다</pre>
-  <p><b>이유.</b> 사람이 승인하는 칸은 바쁠 때 그냥 누르게 된다. 그래서 승인 단계를 두지 않고 계산으로만 정한다.</p>
+  <p>사람이 적는 것은 위 주석의 첫 줄과 마지막 줄뿐입니다. 그 사이의 검증 단계와 테스트 결과는 <code>efg check --fix</code>가 채웁니다. 검증 단계를 손으로 고치거나 본문에 "이 방법이 가장 빠릅니다"라고 적으면 아래 에러가 납니다.</p>
+  <pre>guide/recipes/terraform-plan-destroys.md:57: 글의 테스트 결과가 테스트 기록과 다릅니다. `efg check --fix`를 실행하면 새로 씁니다
+guide/recipes/cloudtrail-key-activity.md:5: "빠릅": 검증 단계, 비교, 추천은 본문에 쓸 수 없습니다. 이 표현을 지우세요. efg가 채우는 테스트 결과에만 나옵니다</pre>
+  <p><b>이유.</b> 사람이 승인하는 절차를 두면 바쁠 때는 확인하지 않고 승인하게 됩니다. 그래서 승인 절차를 두지 않고 계산으로만 검증 단계를 정합니다.</p>
 </div>
 
 <div class="card">
-  <h3>결과를 보고 나서 기준을 바꾸면?</h3>
-  <pre>L0 guide/recipes/cloudtrail-key-activity.md (실험 0건, 지난 정의의 실험 2건은 세지 않음)</pre>
-  <p>정의 폴더의 글자가 하나라도 바뀌면 예전 실험은 세지 않는다. 새 기준으로 다시 돌려야 등급이 돌아온다. 커밋하지 않은 정의로 돌린 실험은 L3가 될 수 없다.</p>
-  <p><b>이유.</b> 결과를 본 뒤에 기준을 고치면 원하는 답을 만들 수 있다. 커밋 시각이 실험 시각보다 앞서면 그러지 않았다는 증거가 된다.</p>
+  <h3>결과를 보고 나서 기준을 바꾸면 어떻게 되나요?</h3>
+  <pre>L0 guide/recipes/cloudtrail-key-activity.md (테스트 기록 0건, 예전 테스트 정의로 실행한 6건은 제외)</pre>
+  <p>테스트 정의인 <code>eval.toml</code>과 그 폴더의 파일이 한 글자라도 바뀌면 위 출력처럼 예전 테스트 기록은 제외합니다. 새 테스트 정의로 다시 실행해야 검증 단계가 돌아옵니다. 또한 테스트 정의를 커밋하지 않고 실행한 기록으로는 L3가 될 수 없습니다.</p>
+  <p><b>이유.</b> 결과를 본 뒤에 기준을 고치면 원하는 결과를 만들 수 있습니다. 테스트 정의를 먼저 커밋해 두면 결과를 보기 전에 기준을 정했다는 것을 git 기록으로 확인할 수 있습니다.</p>
 </div>
 
 <div class="card">
-  <h3>정답은 어디서 나오나?</h3>
+  <h3>테스트의 정답은 어디서 나오나요?</h3>
   <pre>mine = [
     self.event(self.key_owner(), self.pick(BY_KEY), when + timedelta(seconds=n), region, f"203.0.113.{int(self.rng.random() * 250) + 1}")
     for n in range(1 if key_every == 1 else 5)
@@ -188,51 +193,48 @@ for e in mine:
     self.answer.add("\t".join(e[k] for k in ("eventTime", "eventSource", "eventName", "sourceIPAddress", "eventID")))
 carried = mine[:1]
 records += mine</pre>
-  <p>가짜 로그를 만드는 스크립트가 이벤트를 심으면서 정답도 같이 적는다. 비교할 도구로 정답을 만들지 않는다. 실험이 도는 동안에는 정답 파일을 지워 두고, 끝난 방법의 출력도 다른 폴더로 옮겨서 다음 방법이 베낄 수 없게 한다.</p>
-  <p><b>막지 못하는 것.</b> 에이전트처럼 폴더를 스스로 뒤지는 방법은 정답을 만드는 스크립트를 찾아낼 수 있다. 그래서 에이전트 시험은 <code>agent.sh</code>에서 읽을 수 있는 곳을 따로 막는다.</p>
-  <p><b>이유.</b> jq로 정답을 만들면 jq가 틀려도 만점이 나온다.</p>
+  <p>위 코드처럼 가짜 로그를 만드는 스크립트가 이벤트를 넣으면서 정답도 함께 적습니다. 비교할 명령을 돌려서 정답을 만들지 않습니다. 테스트하는 동안에는 작업 폴더에서 정답 파일을 빼 두고, 먼저 끝난 방법의 출력도 다른 폴더로 옮겨 다음 방법이 베낄 수 없게 합니다.</p>
+  <p><b>이유.</b> <code>jq</code>로 정답을 만들면 <code>jq</code>가 틀려도 통과합니다. 비교할 명령과 분리된 생성 스크립트에서 정답을 직접 적어야 명령의 오류가 정답에 섞이지 않습니다.</p>
+  <p><b>못 막는 것.</b> AI 에이전트처럼 폴더를 스스로 뒤지는 방법은 정답을 만드는 스크립트를 찾아낼 수 있습니다. 그래서 에이전트 테스트는 <code>agent.sh</code>에서 읽을 수 있는 폴더를 따로 제한합니다.</p>
 </div>
 
 <div class="card">
-  <h3>왜 환경 변수를 비우고 돌리나?</h3>
+  <h3><code>efg</code>는 왜 환경 변수를 비우고 명령을 실행하나요?</h3>
   <pre>duckdb agent mode on: AI_AGENT is set and stdout is not a terminal;
 -no-agent turns it off, .help agent explains the output</pre>
-  <p>Claude Code 안에서 DuckDB를 돌리면 이 문구가 나오면서 동작이 달라진다. 내 터미널에서 잰 결과와 에이전트가 잰 결과가 달라질 수 있다는 뜻이다. 그래서 <code>PATH</code>만 넘기고 홈 폴더도 빈 폴더로 바꾼다.</p>
-  <p>덤으로 <code>~/.aws</code>나 <code>~/.kube</code>를 읽는 명령이 실험에 섞여도 실제 계정에 닿지 않는다. 이것은 격리 장치가 아니라 실수를 줄이는 장치다. 경로를 직접 적은 명령은 막지 못한다.</p>
+  <p><code>efg</code>는 명령을 실행할 때 환경 변수 중 <code>PATH</code>만 넘기고 나머지는 비웁니다. 홈 폴더도 빈 폴더로 바꿔서 실행합니다. 덕분에 <code>~/.aws</code>나 <code>~/.kube</code>를 읽는 명령이 테스트에 섞여도 실제 계정에 접속하지 않습니다.</p>
+  <p><b>이유.</b> Claude Code 안에서 DuckDB를 실행하면 위 메시지가 나오면서 동작이 달라집니다. 같은 명령인데 내 터미널에서 돌린 결과와 에이전트가 돌린 결과가 다를 수 있습니다.</p>
+  <p><b>못 막는 것.</b> 이 방식은 보안용 격리가 아닙니다. 파일 경로를 직접 적은 명령은 막지 못합니다.</p>
 </div>
 
 <div class="card">
-  <h3>스킬이 도움이 되는지는 어떻게 아나?</h3>
+  <h3>AI 에이전트 스킬이 도움이 됐는지는 어떻게 확인하나요?</h3>
   <pre>if [ "$1" = with-skill ]; then
   mkdir -p "$work/.claude/skills"
   cp -R skill "$work/.claude/skills/cloudtrail-key-activity"
-fi
-
-정답률: `without-skill` 15번 중 15번, `with-skill` 15번 중 15번. 차이를 확인하지 못했다.
-시간: 가장 빠른 방법은 `with-skill`(11.09초), 다음은 `without-skill`(37.40초). 15판을 모두 이겼다.
-`input_tokens`: 값이 가장 낮은 방법은 `with-skill`(71,025), 다음은 `without-skill`(329,195). 15판을 모두 이겼다.
-`output_tokens`: 값이 가장 낮은 방법은 `with-skill`(1,915), 다음은 `without-skill`(7,777). 15판을 모두 이겼다.</pre>
-  <p>같은 모델에 같은 지시문을 주고, 스킬 폴더가 있는 쪽과 없는 쪽을 번갈아 돌린다. 정답은 도구를 시험할 때 쓴 것과 같다. 에이전트가 "다 찾았다"고 말하는 것은 채점에 쓰지 않는다.</p>
-  <p><b>읽는 법.</b> 정답률은 양쪽이 같았다. 이 문제에서 스킬이 바꾼 것은 시간과 토큰이다. 모델 하나, 문제 하나로 잰 결과라서 다른 일에도 그런지는 모른다.</p>
+fi</pre>
+  <div class="scroll"><table><tr><th>방법</th><th>정답</th><th>시간</th><th>입력 토큰</th><th>출력 토큰</th></tr><tr><td><code>without-skill</code></td><td>15번 중 15번</td><td>44.15초</td><td>398,529</td><td>8,723</td></tr><tr><td><code>with-skill</code></td><td>15번 중 15번</td><td><b>11.60초</b></td><td><b>87,854</b></td><td><b>1,955</b></td></tr></table></div>
+  <p>같은 모델에 같은 프롬프트를 주고, 스킬이 있을 때와 없을 때를 번갈아 실행합니다. 정답은 명령어를 테스트할 때 쓴 것과 같습니다. 에이전트가 "다 찾았다"고 해도 그 말은 믿지 않고, 저장한 파일만 정답과 비교합니다.</p>
+  <p><b>결과 읽는 법.</b> 위 표에서 두 경우의 정답률은 같았습니다. 스킬로 달라진 것은 시간과 토큰입니다. 모델 하나, 문제 하나로 측정한 결과라서 다른 일에도 그런지는 모릅니다.</p>
 </div>
 
-<h2><span class="n">3</span>고장 나면 어디를 보나</h2>
+<h2><span class="n">3</span>문제가 생기면 어디를 보나</h2>
 <dl>
-  <dt>"데이터 해시가 다르다"</dt>
-  <dd>자료를 만드는 스크립트가 바뀌었다. 일부러 바꿨다면 <code>eval.toml</code>의 <code>dataset.sha256</code>을 새 값으로 고치고 다시 돌린다.</dd>
-  <dt>"도구 …의 버전 명령이 실패했다"</dt>
-  <dd>그 도구가 <code>PATH</code>에 없다. DuckDB는 시스템에 깔지 않고 <code>.tools/bin</code>에 두었다. <code>PATH="$PWD/.tools/bin:$PATH" efg run …</code>으로 돌린다.</dd>
-  <dt>"근거 블록이 근거와 다르다"</dt>
-  <dd>새 실험을 했거나 누가 블록을 고쳤다. <code>efg check --fix</code>로 다시 쓰고 <code>git diff</code>로 무엇이 바뀌었는지 본다.</dd>
-  <dt>"뚜렷한 1등이 없다"인데 차이가 커 보인다</dt>
-  <dd>보고서의 "시작할 때 1분 평균 부하"를 본다. 다른 작업이 돌고 있었으면 조용할 때 다시 돌린다. 앞의 실험은 지우지 않는다.</dd>
+  <dt>"테스트 데이터의 해시가 eval.toml과 다릅니다"</dt>
+  <dd>테스트 데이터를 만드는 스크립트가 바뀌었습니다. 일부러 바꿨으면 에러에 나온 새 값으로 <code>eval.toml</code>의 <code>dataset.sha256</code>을 고치고, 커밋한 뒤 다시 실행합니다. 바꾼 적이 없다면 <code>git diff</code>로 무엇이 바뀌었는지 확인합니다.</dd>
+  <dt>"<code>duckdb</code>의 버전을 확인하지 못했습니다"</dt>
+  <dd>그 도구가 설치되어 있지 않거나 <code>PATH</code>에 없습니다. <code>efg</code>는 그 도구를 쓰는 방법만 건너뛰고 나머지는 실행합니다. 모두 비교하려면 도구를 설치한 뒤 다시 실행합니다.</dd>
+  <dt>"글의 테스트 결과가 테스트 기록과 다릅니다"</dt>
+  <dd>새로 테스트했거나 누군가 글의 결과를 고쳤습니다. <code>efg check --fix</code>로 글의 테스트 결과를 새로 쓰고 <code>git diff</code>로 무엇이 바뀌었는지 확인합니다.</dd>
+  <dt>"뚜렷한 1위가 없습니다"가 나왔는데 차이가 커 보일 때</dt>
+  <dd>그 테스트 기록 폴더의 <code>report.md</code>에서 "시작할 때 시스템 부하"를 확인합니다. 다른 작업이 돌고 있었으면 부하가 낮을 때 다시 실행합니다. 앞의 테스트 기록은 지우지 않습니다. 원하는 결과만 골라 남기는 것을 막으려는 규칙입니다. 같은 환경의 기록이 여러 개면 표에는 가장 최근 숫자가 나오고, 기록마다 1위가 다르면 1위를 표시하지 않습니다.</dd>
 </dl>
 
-<h2><span class="n">4</span>설명할 수 있나 (스스로 답해 보기)</h2>
-<details><summary>짧은 검색 명령이 "0건"이라고 답했다. 왜 믿으면 안 되나?</summary><p>파일을 하나도 읽지 않고도 0건이라고 답하고 정상 종료하기 때문이다. <code>rg</code>는 <code>.gitignore</code>에 적힌 파일을 건너뛴다. 로그를 읽었는지부터 확인해야 한다.</p></details>
-<details><summary>result.json에서 <code>"pass": false</code>를 <code>true</code>로 고치고 SHA256SUMS도 새로 만들었다. 무엇이 잡나?</summary><p><code>raw/</code>에 남은 출력을 <code>expected/</code>와 다시 비교하는 단계다. 저장된 판정을 믿지 않고 매번 새로 채점한다.</p></details>
-<details><summary>맥에서는 0.24초, Linux 컨테이너에서는 0.17초가 나왔다. Linux가 더 빠르다고 말해도 되나?</summary><p>안 된다. 코어 수도(10개와 4개), 도구 버전도 다르다. 글에도 환경별로 따로 적힌다. 두 환경에서 함께 확인하는 것은 정답이 맞느냐이다.</p></details>
-<details><summary>스킬 문장을 한 줄 고쳤더니 등급이 내려갔다. 왜 그런가?</summary><p>스킬 파일이 실험 정의에 들어 있어서다. 고친 스킬은 아직 시험하지 않은 스킬이다. 다시 돌리면 등급이 돌아온다.</p></details>
+<h2><span class="n">4</span>스스로 답해 보기</h2>
+<details><summary>짧은 검색 명령을 돌렸더니 0건이 나왔습니다. 왜 그대로 믿으면 안 되나요?</summary><p>파일을 하나도 읽지 않고도 0건이라고 답하고 에러 없이 끝날 수 있습니다. <code>rg</code>는 <code>.gitignore</code>에 있는 파일을 건너뜁니다. 로그 파일을 실제로 읽었는지부터 확인해야 합니다.</p></details>
+<details><summary><code>result.json</code>의 <code>"pass": false</code>를 <code>true</code>로 고치고 <code>SHA256SUMS</code>도 새로 만들었습니다. 무엇이 찾아내나요?</summary><p><code>raw/</code>에 저장된 출력을 <code>expected/</code>의 정답과 다시 비교하는 단계가 찾아냅니다. <code>efg check</code>는 저장된 통과 여부를 믿지 않고 매번 다시 채점합니다.</p></details>
+<details><summary><code>duckdb</code>는 macOS에서 0.88초, Linux 컨테이너에서 1.95초가 걸렸습니다. Linux에서 더 느리다고 말해도 되나요?</summary><p>안 됩니다. 테스트한 두 환경은 코어 수가 10개와 4개로 다르고, 한쪽은 컨테이너 안에서 실행했습니다. 그래서 글에도 환경별로 따로 적습니다. 두 환경에서 함께 확인하는 것은 정답이 나오는지입니다.</p></details>
+<details><summary>스킬 문장을 한 줄 고쳤더니 검증 단계가 내려갔습니다. 왜 그런가요?</summary><p>스킬 파일도 테스트 정의에 포함됩니다. 고친 스킬은 아직 테스트하지 않은 스킬입니다. 다시 실행하면 검증 단계가 돌아옵니다.</p></details>
 </main>
 </body>
 </html>

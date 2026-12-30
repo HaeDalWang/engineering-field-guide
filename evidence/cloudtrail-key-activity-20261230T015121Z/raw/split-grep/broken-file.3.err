@@ -1,0 +1,4 @@
+jq: error (at <stdin>:0): Cannot iterate over null (null)
+jq: error (at <stdin>:0): Cannot iterate over null (null)
+gzip: /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-57187-1798595481637176000/data/broken-file/input/AWSLogs/111122223333/CloudTrail/ap-northeast-2/2026/12/01/111122223333_CloudTrail_ap-northeast-2_20261201T0150Z_aadcbd7615a7b0de.json.gz: unexpected end of file
+gzip: /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-57187-1798595481637176000/data/broken-file/input/AWSLogs/111122223333/CloudTrail/ap-northeast-2/2026/12/01/111122223333_CloudTrail_ap-northeast-2_20261201T0150Z_aadcbd7615a7b0de.json.gz: uncompress failed

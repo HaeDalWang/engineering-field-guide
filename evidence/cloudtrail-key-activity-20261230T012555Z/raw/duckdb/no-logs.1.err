@@ -1,0 +1,5 @@
+IO Error: No files found that match the pattern "/tmp/efg-1-1798593955745448826/data/no-logs/input/**/*.json.gz"
+
+LINE 3:   FROM (SELECT unnest(Records) AS r FROM read_json(getenv('INPUT') || '/**/*.json.gz', columns =...
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+hint: -agent renders errors as JSON and results compactly for AI coding agents (duckdb -help lists all options)

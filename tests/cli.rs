@@ -1,4 +1,4 @@
-//! 버리는 git 저장소에 작은 평가를 만들고 efg 실행 파일을 부른다.
+//! 버리는 git 저장소에 작은 테스트를 만들고 efg 실행 파일을 부른다.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ impl Default for Eval {
     }
 }
 
-/// 정답을 맞히되, 호출 순번 n에 따라 다르게 움직이는 후보를 만들 때 앞에 붙인다.
+/// 정답을 맞히되, 호출 순번 n에 따라 다르게 움직이는 방법을 만들 때 앞에 붙인다.
 const COUNT: &str =
     "n=$(cat \"$STATE/n\" 2>/dev/null || echo 0); n=$((n+1)); echo $n >\"$STATE/n\"\n";
 
@@ -147,11 +147,11 @@ impl Repo {
         names
     }
 
-    /// 실험이 성공해야 하고, 새 근거 폴더의 경로를 돌려준다.
+    /// 테스트 실행이 성공해야 하고, 새 기록 폴더의 경로를 돌려준다.
     fn run(&self) -> String {
         let before = self.experiments();
         if let Some(last) = before.last() {
-            // id가 초 단위라 같은 초에 두 번 돌릴 수 없다.
+            // id가 초 단위라 같은 초에 두 번 실행할 수 없다.
             std::thread::sleep(std::time::Duration::from_millis(1100));
             assert!(!last.ends_with(".tmp"));
         }
@@ -186,7 +186,8 @@ impl Repo {
         let (code, text) = self.efg(&["check", "--fix"]);
         assert_eq!(code, 0, "{text}");
         let page = self.read("guide/page.md");
-        let at = page.find("검증 등급 ").unwrap() + "검증 등급 ".len();
+        let before = "[검증 단계](../README.md#검증-단계) ";
+        let at = page.find(before).unwrap() + before.len();
         page[at..at + 2].to_string()
     }
 
@@ -224,8 +225,14 @@ fn wrong_answer_gets_no_timing() {
     assert_eq!(repo.candidate(&e, "bad")["status"], "failed");
     assert_eq!(repo.candidate(&e, "bad")["rounds"].as_array().unwrap().len(), 0);
     let report = repo.read(&format!("{e}/report.md"));
-    let timing = report.split("## 시간을 잰 결과").nth(1).unwrap().split("\n## ").next().unwrap();
+    let timing = report.split("## 시간: 케이스 a").nth(1).unwrap().split("\n## ").next().unwrap();
     assert!(timing.contains("`good`") && !timing.contains("`bad`"), "{timing}");
+    // 10번보다 적게 측정한 시간에는 굵은 숫자를 설명하지 않는다.
+    assert!(
+        !report.contains("굵은 숫자")
+            && report.contains("- 시간 (케이스 a): 비교할 방법이 하나뿐입니다."),
+        "{report}"
+    );
 }
 
 #[test]
@@ -246,14 +253,15 @@ fn winner_needs_the_sign_test() {
     let slow = "sleep 0.25; cat \"$INPUT/f\"";
     repo.define(&timed(10, vec![("fast", fast), ("slow", slow)]));
     let e = repo.run();
-    assert!(repo.read(&format!("{e}/report.md")).contains("가장 빠른 방법은 `fast`"));
+    let report = repo.read(&format!("{e}/report.md"));
+    assert!(report.contains("- 시간 (케이스 a) 1위: `fast` (10번 중 10번 앞섬)"), "{report}");
 
-    // 10판 중 한 판만 져도 1등이 아니다. 호출 1은 시행, 2는 몸풀기다.
+    // 시간 측정 10회차 중 한 회차만 져도 1위가 아니다. 호출 1은 실행, 2는 예열이다.
     let spiky = leak(format!("{COUNT}[ $n -eq 7 ] && sleep 0.6 || sleep 0.05; cat \"$INPUT/f\""));
     repo.define(&timed(10, vec![("spiky", spiky), ("slow", slow)]));
     let e = repo.run();
     let report = repo.read(&format!("{e}/report.md"));
-    assert!(report.contains("뚜렷한 1등이 없다"), "{report}");
+    assert!(report.contains("- 시간 (케이스 a): 뚜렷한 1위가 없습니다."), "{report}");
 }
 
 #[test]
@@ -273,9 +281,15 @@ fn reported_values_are_compared_over_correct_pairs() {
     let e = repo.run();
     assert_eq!(repo.candidate(&e, "bare")["status"], "failed");
     let report = repo.read(&format!("{e}/report.md"));
-    assert!(report.contains("`tokens`: 값이 가장 낮은 방법은 `skill`(100), 다음은 `bare`(통과 기준 미달)(200). 10판을 모두 이겼다."), "{report}");
     assert!(
-        report.contains("10/10 정답 · `tokens` 200") && report.contains("0/10 정답 |"),
+        report.contains("| `skill` | **100** |\n| `bare` (실패) | 200 |\n")
+            && report.contains("- `tokens` 1위: `skill` (10번 중 10번 앞섬)"),
+        "{report}"
+    );
+    assert!(
+        report
+            .contains("| 케이스 a | 10번 중 10번 · `tokens` 100 | 10번 중 10번 · `tokens` 200 |\n")
+            && report.contains("| 케이스 b | 10번 중 10번 · `tokens` 100 | 10번 중 0번 |\n"),
         "{report}"
     );
     assert_eq!(repo.fixed_level(), "L3");
@@ -287,7 +301,7 @@ fn changing_the_input_stops_the_run() {
     repo.define(&with(vec![("writer", "cat \"$INPUT/f\"; echo x >>\"$INPUT/f\"")]));
     let (code, text) = repo.efg(&["run", "t"]);
     assert_eq!(code, 2, "{text}");
-    assert!(text.contains("`writer`") && text.contains("입력을 바꿨다"), "{text}");
+    assert!(text.contains("`writer`") && text.contains("입력 파일을 바꿨습니다"), "{text}");
     assert!(repo.experiments().is_empty());
 }
 
@@ -298,7 +312,7 @@ fn dataset_hash_mismatch_stops_the_run() {
     repo.write("evals/t/data/a/input/f", "changed\n");
     let (code, text) = repo.efg(&["run", "t"]);
     assert_eq!(code, 2);
-    assert!(text.contains("데이터 해시가 다르다"), "{text}");
+    assert!(text.contains("테스트 데이터의 해시가 eval.toml과 다릅니다"), "{text}");
     assert!(repo.experiments().is_empty());
 }
 
@@ -361,7 +375,7 @@ fn peak_memory_is_in_bytes() {
 #[test]
 fn expected_answers_are_not_on_disk() {
     let repo = Repo::new();
-    // 작업 폴더 전체(데이터, 정의 복사본, 후보 폴더)를 뒤진다.
+    // 작업 폴더 전체(데이터, 정의 복사본, 방법 폴더)를 뒤진다.
     let look = "find \"$INPUT/../../..\" -name expected.txt | grep -c . || true";
     repo.define(&Eval {
         cases: vec![("a", "match", false, "x", "0\n")],
@@ -419,10 +433,11 @@ fn check_finds_an_edited_raw_file() {
     assert_eq!(repo.efg(&["check"]).0, 0);
     let sums = repo.read(&format!("{e}/SHA256SUMS"));
     repo.write(&format!("{e}/SHA256SUMS"), &format!("{}  result.json\n{sums}", "0".repeat(64)));
-    repo.check_fails("SHA256SUMS가 efg가 쓴 것과 다르다");
+    repo.check_fails("SHA256SUMS가 efg가 쓴 것과 다릅니다");
     repo.write(&format!("{e}/SHA256SUMS"), &sums);
     repo.write(&format!("{e}/raw/good/a.1.out"), "other\n");
-    repo.check_fails("파일이 바뀌었다");
+    repo.check_fails("파일이 바뀌었습니다");
+    repo.check_fails("git restore evidence/");
 }
 
 #[test]
@@ -448,7 +463,7 @@ fn check_finds_a_flipped_verdict_with_new_sums() {
         &repo.0.join(&e),
         "find . -type f ! -name SHA256SUMS | sed 's|^\\./||' | xargs shasum -a 256 >SHA256SUMS",
     );
-    repo.check_fails("다시 채점한 결과가 기록과 다르다");
+    repo.check_fails("다시 채점한 결과가 기록과 다릅니다");
 }
 
 #[test]
@@ -459,9 +474,9 @@ fn check_finds_a_deleted_experiment() {
     repo.commit();
     assert_eq!(repo.efg(&["check"]).0, 0);
     fs::remove_dir_all(repo.0.join(&e)).unwrap();
-    repo.check_fails("작업 폴더에서 바뀌었다");
+    repo.check_fails("작업 폴더에서 바뀌었습니다");
     repo.commit();
-    repo.check_fails("지운 기록이 git에 있다");
+    repo.check_fails("고치거나 지운 커밋이 있습니다");
 }
 
 #[test]
@@ -472,11 +487,11 @@ fn changed_definition_makes_evidence_stale() {
     assert_eq!(repo.fixed_level(), "L2");
     repo.define(&with(vec![("good", "cat \"$INPUT/f\" ")]));
     let (_, text) = repo.efg(&["check"]);
-    assert!(text.contains("지난 정의의 실험 1건은 세지 않음"), "{text}");
+    assert!(text.contains("예전 테스트 정의로 실행한 1건은 제외"), "{text}");
     assert_eq!(repo.fixed_level(), "L0");
 }
 
-/// 후보 둘을 10번씩 재는 평가. 모든 조건을 갖추면 L3다.
+/// 방법 둘을 10번씩 측정하는 테스트. 모든 조건을 갖추면 L3다.
 fn comparable() -> Eval {
     Eval {
         trials: 3,
@@ -505,7 +520,7 @@ fn level_three_needs_everything() {
     assert_eq!(level_of(comparable(), true), "L3");
     assert_eq!(level_of(comparable(), false), "L2");
     assert_eq!(level_of(Eval { limitations: false, ..comparable() }, true), "L2");
-    // 20ms보다 짧으면 잰 것으로 치지 않는다.
+    // 20ms보다 짧으면 측정한 것으로 치지 않는다.
     let instant = timed(10, vec![("good", "cat \"$INPUT/f\""), ("other", "cat \"$INPUT/f\"")]);
     assert_eq!(level_of(Eval { trials: 3, ..instant }, true), "L2");
 }
@@ -514,7 +529,7 @@ fn level_three_needs_everything() {
 fn level_two_needs_problem_and_three_trials() {
     assert_eq!(level_of(Eval { problem: false, ..Eval::default() }, true), "L1");
     assert_eq!(level_of(Eval { trials: 2, ..Eval::default() }, true), "L1");
-    // 후보가 하나뿐이라 잰 비교가 없다.
+    // 방법이 하나뿐이라 측정한 비교가 없다.
     assert_eq!(level_of(Eval::default(), true), "L2");
 }
 
@@ -531,7 +546,8 @@ fn a_candidate_that_failed_once_is_not_passing() {
     repo.fixed_level();
     let page = repo.read("guide/page.md");
     assert!(
-        page.contains("맞게 답한 방법: `good`\n") && page.contains("틀린 방법:\n\n- `flaky`"),
+        page.contains("### 통과한 방법\n\n- `good`: a\n\n###")
+            && page.contains("### 실패한 방법\n\n- `flaky`: a\n"),
         "{page}"
     );
 }
@@ -542,7 +558,9 @@ fn stale_block_is_reported_then_fixed() {
     repo.define(&Eval::default());
     repo.run();
     repo.page("<!-- efg eval=t -->", "");
-    repo.check_fails("근거 블록이 근거와 다르다");
+    repo.check_fails("글의 테스트 결과가 테스트 기록과 다릅니다");
+    // 글에만 문제가 있으면 evidence/를 되돌리라고 하지 않는다.
+    assert!(!repo.efg(&["check"]).1.contains("git restore evidence/"));
     assert_eq!(repo.efg(&["check", "--fix"]).0, 0);
     assert_eq!(repo.efg(&["check"]).0, 0);
 }
@@ -560,27 +578,40 @@ fn code_blocks_and_claims_must_come_from_evidence() {
         page("```bash\ncat \"$INPUT/f\"\n```\n\n```\nhello\n```\n\n`best` 는 코드다.\n");
     assert_eq!(code, 0, "{text}");
     let (code, text) = page("```bash\nrm -rf /tmp/x\n```\n");
-    assert!(code == 1 && text.contains("근거에 없는 코드 블록"), "{text}");
+    assert!(code == 1 && text.contains("테스트하지 않은 코드 블록"), "{text}");
     let (_, text) = page("```bash\ncat \"$INPUT\n```\n");
-    assert!(text.contains("근거에 없는 코드 블록"), "줄 일부만 같은 것은 안 된다: {text}");
+    assert!(text.contains("테스트하지 않은 코드 블록"), "줄 일부만 같은 것은 안 된다: {text}");
     // 줄 맨 앞이 아닌 곳의 코드 블록, 들여 쓴 코드, 더 깊이 들여 쓴 가짜 닫는 줄
     for moved in ["> ```\n> hello\n> ```\n", "- ```\n  hello\n  ```\n", "1. ~~~\n", "  ```\n"] {
         let (code, text) = page(moved);
-        assert!(code == 1 && text.contains("줄 맨 앞에서"), "{moved}: {text}");
+        assert!(code == 1 && text.contains("줄 맨 앞에서 ```로 시작해야"), "{moved}: {text}");
     }
     for indented in ["\n    rm -rf x\n", "## 제목\n\trm -rf x\n"] {
         let (code, text) = page(indented);
-        assert!(code == 1 && text.contains("``` 블록으로 적는다"), "{indented}: {text}");
+        assert!(
+            code == 1
+                && text.contains("들여쓰기로 만든 코드 블록은 쓸 수 없습니다. ```로 감싸야 합니다"),
+            "{indented}: {text}"
+        );
     }
     let (_, text) = page("```\n    ```\nrm -rf x\n```\n");
-    assert!(text.contains("근거에 없는 코드 블록"), "{text}");
+    assert!(text.contains("테스트하지 않은 코드 블록"), "{text}");
     // 짝 없는 백틱 뒤의 글은 화면에 그대로 보인다.
     let (_, text) = page("` 이것이 가장 빠르다\n");
     assert!(text.contains("\"빠르\""), "{text}");
     let (_, text) = page("```bash\necho no\n```\n");
-    assert!(text.contains("실패한 명령을 싣고 있다 (후보 `bad`)"), "{text}");
+    assert!(
+        text.contains("코드 블록에 테스트에서 실패한 명령이 들어 있습니다 (방법 `bad`)"),
+        "{text}"
+    );
     let (_, text) = page("이 방법이 가장 빠르다.\nThis is the Best way.\n");
     assert!(text.contains("\"빠르\"") && text.contains("\"best\""), "{text}");
+    // 받침이 바뀐 말도 잡는다.
+    for word in ["빠릅", "빠름", "빠를", "빨랐", "느립", "느림", "느릴", "느려", "느렸"]
+    {
+        let (_, text) = page(&format!("이 방법이 {word}\n"));
+        assert!(text.contains(&format!("\"{word}\"")), "{word}: {text}");
+    }
 }
 
 #[test]
@@ -592,8 +623,8 @@ fn page_rules() {
     let (code, text) = repo.efg(&["check", "--fix"]);
     assert_eq!(code, 1);
     assert!(
-        text.contains("L2 이상이어야 한다")
-            && text.contains("`## 실패 조건` 제목이 없다")
+        text.contains("L2 이상이어야 합니다")
+            && text.contains("`## 이렇게 하면 틀립니다` 제목이 없습니다")
             && !text.contains("`## 문제` 제목"),
         "{text}"
     );
@@ -617,7 +648,7 @@ fn every_failed_case_is_listed() {
     repo.run();
     repo.fixed_level();
     let page = repo.read("guide/page.md");
-    let expected = "틀린 방법:\n\n- `bad`\n  - 케이스 a → 1건 중 1건을 빠뜨리고 없는 1건을 더한 채 정상 종료했다.\n  - 케이스 b → 실패로 끝나야 하는데 정상 종료했다.\n";
+    let expected = "### 실패한 방법\n\n- `bad`: a\n  - 케이스 a: 정답 1건 중 1건이 빠졌고 관계없는 1건이 섞였습니다 (exit code 0)\n  - 케이스 b: 에러가 나야 하는데 나지 않았습니다 (exit code 0)\n";
     assert!(page.contains(expected), "{page}");
 }
 
@@ -628,7 +659,7 @@ fn output_of_a_failed_candidate_proves_nothing() {
     repo.run();
     repo.page("<!-- efg eval=t -->", "```\nwrong-answer\n```\n");
     let (code, text) = repo.efg(&["check", "--fix"]);
-    assert!(code == 1 && text.contains("근거에 없는 코드 블록"), "{text}");
+    assert!(code == 1 && text.contains("테스트하지 않은 코드 블록"), "{text}");
 }
 
 #[test]
@@ -645,22 +676,28 @@ fn accuracy_line_shows_counts_and_whether_they_differ() {
     repo.define(&eval(14));
     let report = repo.read(&format!("{}/report.md", repo.run()));
     assert!(
-        report
-            .contains("- 정답률: `all` 15번 중 15번, `some` 15번 중 14번. 차이를 확인하지 못했다."),
+        report.contains("| `all` | 15번 중 15번 |\n| `some` (실패) | 15번 중 14번 |\n")
+            && report.contains("- 정답: 차이가 우연일 수 있어서 1위를 표시하지 않았습니다."),
         "{report}"
     );
     assert!(
-        report.contains("## 문제\n\nd\n\n- 성공: s\n- 실패: f\n")
-            && report.contains("## 재는 값\n\n- 정답률: w\n"),
+        report.contains("## 문제\n\nd\n\n- 통과: s\n- 실패: f\n")
+            && report.contains("## 무엇을 왜 측정했나\n\n- 정답률: w\n"),
+        "{report}"
+    );
+    // 정답률만 측정하면 중앙값과 부호 검정 이야기를 하지 않는다.
+    assert!(
+        report.contains("### 측정 결과\n\n정답은 전체 실행 중 정답이 나온 횟수입니다.\n\n"),
         "{report}"
     );
     repo.write("state/n", "0");
     repo.define(&eval(8));
     let report = repo.read(&format!("{}/report.md", repo.run()));
     assert!(
-        report.contains(
-            "`some` 15번 중 8번. `all`의 정답률이 더 높고, 우연으로 보기 어려운 차이다(p < 0.05)."
-        ),
+        report.contains("| `all` | **15번 중 15번** |\n| `some` (실패) | 15번 중 8번 |\n")
+            && report.contains(
+                "- 정답: 굵은 숫자는 우연이라고 보기 어려운 차이입니다(Fisher 검정 p < 0.05)."
+            ),
         "{report}"
     );
 }
@@ -687,9 +724,153 @@ fn sentence_numbers_come_from_runs_every_method_answered() {
     });
     repo.commit();
     let report = repo.read(&format!("{}/report.md", repo.run()));
-    let expected = "`tokens`: 값이 가장 낮은 방법은 `a`(10), 다음은 `b`(통과 기준 미달)(50). 10판을 모두 이겼다.";
-    assert!(report.contains(expected), "{report}");
+    let expected = "| `a` | **10** |\n| `b` (실패) | 50 |\n";
+    assert!(
+        report.contains(expected) && report.contains("- `tokens` 1위: `a` (10번 중 10번 앞섬)"),
+        "{report}"
+    );
     assert_eq!(repo.fixed_level(), "L3");
+}
+
+#[test]
+fn the_whole_block_reads_as_written() {
+    let repo = Repo::new();
+    let say = |tokens: u32| {
+        format!("cat \"$INPUT/f\"; echo '{{\"tokens\": {tokens}, \"cost\": 5}}' >\"$METRICS\"")
+    };
+    let bad = format!("{}; if [ \"$(cat \"$INPUT/f\")\" = two ]; then echo more; fi", say(300));
+    repo.define(&Eval {
+        trials: 10,
+        metrics: &["tokens", "cost"],
+        cases: vec![("a", "match", false, "one", "one\n"), ("b", "match", false, "two", "two\n")],
+        candidates: vec![("good", leak(say(100))), ("other", leak(say(200))), ("bad", leak(bad))],
+        ..Eval::default()
+    });
+    let text = repo.read("evals/t/eval.toml");
+    repo.write("evals/t/eval.toml", &text.replace("\"케이스 b\"", "\"케이스 b (두 번째)\""));
+    repo.commit();
+    let e = repo.run();
+    repo.fixed_level();
+
+    let result = repo.result(&e);
+    let env = &result["environment"];
+    let text = |v: &serde_json::Value| v.as_str().unwrap().to_string();
+    let cpu = if env["cpu"] == "알 수 없음" { text(&env["arch"]) } else { text(&env["cpu"]) };
+    let container = if env["container"] == true { " · 컨테이너" } else { "" };
+    let place = format!(
+        "**{} {} · {cpu}{container}** · {} · [테스트 기록](../{e}/report.md)",
+        text(&env["os_name"]),
+        text(&env["os_version"]),
+        &text(&result["started_at"])[..10],
+    );
+    let expected = r#"<!-- efg eval=t -->
+**[검증 단계](../README.md#검증-단계) L3** (최고 L3): 결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.
+
+### 테스트 케이스
+
+케이스마다 10번씩 실행해 출력을 정답과 비교했습니다. 한 번이라도 틀리면 실패입니다.
+
+- 케이스 a
+- 케이스 b (두 번째)
+
+### 통과한 방법
+
+- `good`: a
+- `other`: a
+
+### 측정 결과
+
+표의 숫자는 모든 방법이 정답을 맞힌 실행끼리만 비교한 중앙값입니다. 굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01). 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
+
+PLACE
+
+| 방법 | `tokens` | `cost` |
+| --- | --- | --- |
+| `good` | **100** | 5 |
+| `other` | 200 | 5 |
+| `bad` (실패) | 300 | 5 |
+
+- `cost`: 뚜렷한 1위가 없습니다.
+
+### 실패한 방법
+
+- `bad`: a
+  - 케이스 b: 정답 1건은 모두 나왔지만 관계없는 1건이 섞였습니다 (exit code 0)
+<!-- /efg -->"#
+        .replace("PLACE", &place);
+    let page = repo.read("guide/page.md");
+    assert_eq!(page, format!("# 글\n\n{expected}\n\n"));
+}
+
+#[test]
+fn a_failed_method_is_never_the_winner() {
+    let repo = Repo::new();
+    let say =
+        |tokens: u32| format!("cat \"$INPUT/f\"; echo '{{\"tokens\": {tokens}}}' >\"$METRICS\"");
+    let bad = format!("{}; if [ \"$(cat \"$INPUT/f\")\" = two ]; then echo more; fi", say(100));
+    repo.define(&Eval {
+        trials: 10,
+        metrics: &["tokens"],
+        cases: vec![("a", "match", false, "one", "one\n"), ("b", "match", false, "two", "two\n")],
+        candidates: vec![("good", leak(say(200))), ("bad", leak(bad))],
+        ..Eval::default()
+    });
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(
+        report.contains("| `good` | 200 |\n| `bad` (실패) | 100 |\n")
+            && report.contains("- `tokens`: 실패한 방법이 가장 앞서서 1위를 표시하지 않았습니다.")
+            && !report.contains("1위: "),
+        "{report}"
+    );
+}
+
+#[test]
+fn a_failed_method_stays_in_the_table_when_answers_are_counted() {
+    let repo = Repo::new();
+    repo.define(&Eval {
+        metrics: &["pass_rate", "wall"],
+        ..timed(1, vec![("good", "cat \"$INPUT/f\""), ("bad", "echo no")])
+    });
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(report.contains("| `bad` (실패) | 1번 중 0번 | - |\n"), "{report}");
+    assert!(
+        report.contains("정답은 전체 실행 중 정답이 나온 횟수입니다. 통과한 방법만 케이스마다 1번씩 번갈아 실행했고, 나머지 숫자는 중앙값입니다."),
+        "{report}"
+    );
+}
+
+#[test]
+fn case_short_names_must_differ() {
+    let repo = Repo::new();
+    repo.define(&Eval {
+        cases: vec![("a", "match", false, "x", "x\n"), ("b", "match", false, "y", "y\n")],
+        ..Eval::default()
+    });
+    let text = repo.read("evals/t/eval.toml");
+    let text =
+        text.replace("\"케이스 a\"", "\"로그 (gzip)\"").replace("\"케이스 b\"", "\"로그 (json)\"");
+    repo.write("evals/t/eval.toml", &text);
+    let (code, text) = repo.efg(&["run", "t"]);
+    assert_eq!(code, 2, "{text}");
+    assert!(
+        text.contains("cases[1].about: 괄호 앞 이름이 다른 케이스와 같습니다: \"로그\""),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_bar_does_not_split_a_table_cell() {
+    let repo = Repo::new();
+    let run = "cat \"$INPUT/f\"; echo '{\"model\": \"x|y\"}' >\"$METRICS\"";
+    repo.define(&with(vec![("good", run)]));
+    let text = repo.read("evals/t/eval.toml");
+    repo.write("evals/t/eval.toml", &text.replace("\"케이스 a\"", "\"a | b\""));
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(
+        report.contains("| a \\| b | 3번 중 3번 |\n")
+            && report.contains("| `good` | \"x\\|y\" |\n"),
+        "{report}"
+    );
 }
 
 #[test]

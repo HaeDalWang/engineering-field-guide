@@ -24,10 +24,14 @@ cd "$work"
 CLAUDE_CODE_TMPDIR="$work.tmp" CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude --model "$MODEL" --setting-sources project --strict-mcp-config \
   --settings "$settings" --tools Bash,Read,Write,Edit,Glob,Grep,Skill \
   --permission-mode acceptEdits --no-session-persistence --output-format stream-json --verbose \
-  -p "$prompt" </dev/null >"$here/session.jsonl"
+  -p "$prompt" </dev/null >"$here/session.jsonl" || {
+  # 사용량 한도처럼 실행 자체가 안 된 이유를 테스트 기록에 남긴다.
+  jq -r 'select(.type == "result") | .result' "$here/session.jsonl" >&2
+  exit 1
+}
 
 cd "$here"
-# 무엇을 실행했는지는 stderr로 내보내 근거에 남긴다. 세션 전체에는 홈 폴더 경로가 있어 남기지 않는다.
+# 무엇을 실행했는지는 stderr로 내보내 테스트 기록에 남긴다. 세션 전체에는 홈 폴더 경로가 있어 남기지 않는다.
 jq -r 'select(.type == "assistant") | .message.content[] | select(.type == "tool_use") | "\(.name) \(.input | tojson)"' session.jsonl >&2
 jq -s '
   (map(select(.type == "assistant") | .message.content[] | select(.type == "tool_use"))) as $tools |

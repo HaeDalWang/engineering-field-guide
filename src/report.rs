@@ -1,12 +1,13 @@
-//! 사람이 읽는 글: 근거 블록의 요약과 report.md.
+//! 사람이 읽는 글: 테스트 결과 블록의 요약과 report.md.
 
-use crate::def::Definition;
+use crate::def::{Definition, Expect};
+use crate::judge;
 use crate::record::{CandidateRecord, Experiment, Status};
 use crate::stats::{self, TIMED_METRICS, Verdict};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-/// 주어진 실험 모두에서 통과한 후보. 쓸 수 있었던 실험이 하나는 있어야 한다.
+/// 주어진 테스트 기록 모두에서 통과한 방법. 쓸 수 있었던 테스트 기록이 하나는 있어야 한다.
 pub fn passing(definition: &Definition, experiments: &[&Experiment]) -> BTreeSet<String> {
     let ids = definition.candidates.iter().map(|c| c.id.clone());
     ids.filter(|id| {
@@ -44,7 +45,7 @@ fn memory(bytes: f64) -> String {
 }
 
 /// 정수는 세 자리마다 쉼표를 넣는다.
-fn number(value: f64) -> String {
+pub fn number(value: f64) -> String {
     if value.fract() != 0.0 {
         return format!("{value:.3}");
     }
@@ -71,119 +72,186 @@ fn label(metric: &str) -> String {
     match metric {
         "wall" => "시간".into(),
         "cpu" => "CPU 시간".into(),
-        "peak_memory" => "메모리(가장 큰 프로세스)".into(),
+        "peak_memory" => "최대 메모리".into(),
+        "input_tokens" => "입력 토큰".into(),
+        "output_tokens" => "출력 토큰".into(),
         "pass_rate" => "정답률".into(),
         "correct" => "정답 여부".into(),
         reported => format!("`{reported}`"),
     }
 }
 
-/// below는 통과 기준에 못 미쳤지만 맞은 실행끼리는 견주는 후보다.
-fn sentence(metric: &str, verdict: &Verdict, below: &BTreeSet<&str>, floor: u64) -> Option<String> {
-    let name =
-        |id: &str| format!("`{id}`{}", if below.contains(id) { "(통과 기준 미달)" } else { "" });
-    let text = match verdict {
-        Verdict::Nobody | Verdict::Higher(_) => return None,
-        Verdict::Single(id) => {
-            format!("견줄 수 있는 방법이 {} 하나뿐이라 순위를 매기지 않는다.", name(id))
-        }
-        Verdict::Winner { id, value, next, next_value, wins, samples } => {
-            let (first, second) =
-                (amount(metric, *value, floor), amount(metric, *next_value, floor));
-            let record = if wins == samples {
-                format!("{samples}판을 모두 이겼다.")
-            } else {
-                format!("{samples}판 중 {wins}판을 이겼다.")
-            };
-            let head = match metric {
-                "wall" => "가장 빠른 방법",
-                "cpu" | "peak_memory" => "가장 적게 쓴 방법",
-                _ => "값이 가장 낮은 방법",
-            };
-            format!("{head}은 {}({first}), 다음은 {}({second}). {record}", name(id), name(next))
-        }
-        Verdict::TooFew => "10번보다 적게 재서 비교하지 않는다.".into(),
-        Verdict::TooShort => "너무 짧아 비교하지 않음(중앙값 20ms 미만).".into(),
-        Verdict::Unclear { best, value, rivals } => {
-            let rivals: Vec<String> = rivals.iter().map(|r| name(r)).collect();
-            format!(
-                "뚜렷한 1등이 없다. 값이 가장 앞선 {}({})도 {}보다 낫다고 확인하지 못했다.",
-                name(best),
-                amount(metric, *value, floor),
-                rivals.join(", ")
-            )
-        }
-    };
-    Some(format!("{}: {text}", label(metric)))
-}
-
-/// 같은 환경의 실험들에서 한 항목의 문장. 실험마다 1등이 다르면 아무도 대지 않는다.
-fn agreed(
-    metric: &str,
+/// 같은 환경의 테스트 기록들에서 (1위, 표 아래에 적을 말). 테스트 기록마다 1위가 다르면 아무도 표시하지 않는다.
+/// 실패한 방법이 앞서도 표시하지 않는다. full(report.md)에서는 1위가 있어도 전적을 적는다.
+fn place(
+    name: &str,
     group: &[&Experiment],
-    below: &BTreeSet<&str>,
+    full: bool,
+    allowed: &BTreeSet<String>,
     verdict: impl Fn(&Experiment) -> Verdict,
-) -> Option<String> {
-    let last = group.last()?;
+) -> (Option<String>, Option<String>) {
+    let Some(last) = group.last() else { return (None, None) };
     let newest = verdict(last);
     if group.iter().any(|e| verdict(e).winner() != newest.winner()) {
-        return Some(format!(
-            "{}: 같은 환경의 실험 {}건에서 결과가 서로 달라 1등을 정하지 않는다.",
-            label(metric),
-            group.len()
-        ));
+        return (None, Some(format!("{name}: {}", disagreement(group.len()))));
     }
-    sentence(metric, &newest, below, last.environment.memory_floor_bytes)
-}
-
-fn bullets(out: &mut String, title: &str, lines: &[String]) {
-    if !lines.is_empty() {
-        let _ = writeln!(out, "- {title}");
-        lines.iter().for_each(|line| _ = writeln!(out, "  - {line}"));
+    if newest.winner().is_some_and(|id| !allowed.contains(id)) {
+        return (
+            None,
+            Some(format!("{name}: 실패한 방법이 가장 앞서서 1위를 표시하지 않았습니다.")),
+        );
     }
-}
-
-/// 정답률은 방법마다 횟수를 모두 적고, 차이가 확인됐는지를 덧붙인다.
-fn accuracy(group: &[&Experiment], allowed: &BTreeSet<String>) -> Option<String> {
-    let newest = group.last()?;
-    let counts: Vec<String> = newest
-        .candidates
-        .iter()
-        .filter(|c| c.status != Status::Unavailable)
-        .map(|c| {
-            let (passed, runs) = stats::pass_counts(c);
-            format!("`{}` {runs}번 중 {passed}번", c.id)
-        })
-        .collect();
-    let verdict = stats::pass_rate(newest, allowed);
-    let tail = if group.iter().any(|e| stats::pass_rate(e, allowed).winner() != verdict.winner()) {
-        format!("같은 환경의 실험 {}건에서 결과가 서로 달라 1등을 정하지 않는다.", group.len())
-    } else {
-        match verdict {
-            Verdict::Higher(id) => {
-                format!("`{id}`의 정답률이 더 높고, 우연으로 보기 어려운 차이다(p < 0.05).")
-            }
-            Verdict::Unclear { rivals, .. } if rivals.len() + 1 == counts.len() => {
-                "차이를 확인하지 못했다.".into()
-            }
-            Verdict::Unclear { best, rivals, .. } => {
-                format!("`{best}`와 `{}`의 차이는 확인하지 못했다.", rivals.join("`, `"))
-            }
-            Verdict::TooFew => "10번보다 적게 실행해서 비교하지 않는다.".into(),
-            Verdict::Nobody => "통과 기준을 채운 방법이 없어 1등을 정하지 않는다.".into(),
-            Verdict::Winner { .. } | Verdict::Single(_) | Verdict::TooShort => String::new(),
+    let remark = match &newest {
+        Verdict::Winner { id, wins, samples } => {
+            full.then(|| format!("{name} 1위: `{id}` ({samples}번 중 {wins}번 앞섬)"))
         }
+        Verdict::Single => Some(format!("{name}: 비교할 방법이 하나뿐입니다.")),
+        Verdict::TooFew => {
+            Some(format!("{name}: 측정 횟수가 10번보다 적어서 비교하지 않았습니다."))
+        }
+        Verdict::TooShort => {
+            Some(format!("{name}: 너무 빨리 끝나서(중앙값 20ms 미만) 비교하지 않았습니다."))
+        }
+        Verdict::Unclear => Some(format!("{name}: 뚜렷한 1위가 없습니다.")),
+        Verdict::Nobody | Verdict::Higher(_) => None,
     };
-    Some(format!("정답률: {}. {tail}", counts.join(", ")).trim_end().to_string())
+    (newest.winner().map(String::from), remark)
 }
 
-/// experiments는 오래된 것부터. link_prefix가 있으면 실험 기록 링크를 단다.
+fn disagreement(experiments: usize) -> String {
+    format!("같은 환경에서 {experiments}번 테스트한 결과가 서로 달라서 1위를 표시하지 않았습니다.")
+}
+
+/// 정답률의 (1위, 표 아래에 적을 말). 모두의 횟수가 같으면 적을 말이 없다.
+fn accuracy(group: &[&Experiment], allowed: &BTreeSet<String>) -> (Option<String>, Option<String>) {
+    let Some(last) = group.last() else { return (None, None) };
+    let newest = stats::pass_rate(last, allowed);
+    if group.iter().any(|e| stats::pass_rate(e, allowed).winner() != newest.winner()) {
+        return (None, Some(format!("정답: {}", disagreement(group.len()))));
+    }
+    let ran = last.candidates.iter().filter(|c| c.status != Status::Unavailable);
+    let counts: BTreeSet<(u64, u64)> = ran.map(stats::pass_counts).collect();
+    let remark = match &newest {
+        _ if counts.len() < 2 => None,
+        Verdict::Higher(_) => {
+            Some("정답: 굵은 숫자는 우연이라고 보기 어려운 차이입니다(Fisher 검정 p < 0.05).")
+        }
+        Verdict::Unclear => Some("정답: 차이가 우연일 수 있어서 1위를 표시하지 않았습니다."),
+        Verdict::TooFew => Some("정답: 실행 횟수가 10번보다 적어서 비교하지 않았습니다."),
+        _ => None,
+    };
+    (newest.winner().map(String::from), remark.map(String::from))
+}
+
+fn bold(text: String, wanted: bool) -> String {
+    if wanted { format!("**{text}**") } else { text }
+}
+
+/// 한 환경의 표와 그 아래 말. 메모리를 상한으로만 적은 칸이 있으면 upper_bound를 켠다.
+fn results(
+    definition: &Definition,
+    group: &[&Experiment],
+    allowed: &BTreeSet<String>,
+    full: bool,
+    upper_bound: &mut bool,
+    out: &mut String,
+) {
+    let Some(newest) = group.last() else { return };
+    let rounds = definition.protocol.rounds;
+    let cases: Vec<_> = match rounds {
+        0 => vec![None],
+        _ => definition.cases.iter().filter(|c| c.timed).map(Some).collect(),
+    };
+    let mut head = vec!["방법".to_string()];
+    let mut remarks = Vec::new();
+    let rate = definition.lists("pass_rate").then(|| {
+        head.push("정답".into());
+        let (first, remark) = accuracy(group, allowed);
+        remarks.extend(remark);
+        first
+    });
+    let mut columns = Vec::new();
+    for metric in stats::paired_metrics(definition) {
+        for case in &cases {
+            let id = case.map(|c| c.id.as_str());
+            let (title, name) = match case {
+                Some(c) => (
+                    format!("{}: {}", label(metric), c.short()),
+                    format!("{} ({})", label(metric), c.short()),
+                ),
+                None => (label(metric), label(metric)),
+            };
+            head.push(title);
+            let (first, remark) =
+                place(&name, group, full, allowed, |e| stats::compare(e, id, metric, allowed));
+            remarks.extend(remark);
+            columns.push((metric, stats::medians(newest, id, metric, allowed), first));
+        }
+    }
+    let mut rows = Vec::new();
+    for c in &definition.candidates {
+        let Some(record) = newest.candidates.iter().find(|r| r.id == c.id) else { continue };
+        let passed = allowed.contains(&c.id);
+        // 시간을 측정할 때 실패한 방법은 비교할 값이 없다. 정답률은 모두 비교하므로 그때는 남긴다.
+        if record.status == Status::Unavailable || (rounds > 0 && !passed && rate.is_none()) {
+            continue;
+        }
+        let mut row = vec![format!("`{}`{}", c.id, if passed { "" } else { " (실패)" })];
+        if let Some(first) = &rate {
+            let (right, runs) = stats::pass_counts(record);
+            row.push(bold(format!("{runs}번 중 {right}번"), first.as_ref() == Some(&c.id)));
+        }
+        for (metric, medians, first) in &columns {
+            let floor = newest.environment.memory_floor_bytes;
+            row.push(match medians.get(c.id.as_str()) {
+                Some(&value) => {
+                    *upper_bound |= *metric == "peak_memory" && value <= floor as f64;
+                    bold(amount(metric, value, floor), first.as_ref() == Some(&c.id))
+                }
+                None => "-".into(),
+            });
+        }
+        rows.push(row);
+    }
+    table(out, &head, &rows);
+    out.push('\n');
+    if !remarks.is_empty() {
+        remarks.iter().for_each(|r| _ = writeln!(out, "- {r}"));
+        out.push('\n');
+    }
+}
+
+/// experiments는 오래된 것부터. link_prefix가 없으면 report.md의 결과 요약이다.
 pub fn summary(
     definition: &Definition,
     experiments: &[&Experiment],
     allowed: &BTreeSet<String>,
     link_prefix: Option<&str>,
 ) -> String {
+    let protocol = &definition.protocol;
+    let (trials, rounds) = (protocol.trials, protocol.rounds as usize);
+    let need = (0..trials)
+        .find(|&n| f64::from(n) / f64::from(trials) + 1e-9 >= protocol.min_pass_rate)
+        .unwrap_or(trials);
+    let rule = if need == trials {
+        "한 번이라도 틀리면 실패입니다.".to_string()
+    } else {
+        format!("{trials}번 중 {need}번 이상 맞아야 통과입니다.")
+    };
+    let mut out = format!(
+        "### 테스트 케이스\n\n케이스마다 {trials}번씩 실행해 출력을 정답과 비교했습니다. {rule}\n\n"
+    );
+    for case in &definition.cases {
+        let error = if case.expect == Expect::Error { ": 에러가 나야 정상" } else { "" };
+        let _ = writeln!(out, "- {}{error}", case.about);
+    }
+    out.push_str("\n### 통과한 방법\n\n");
+    let passed: Vec<_> = definition.candidates.iter().filter(|c| allowed.contains(&c.id)).collect();
+    passed.iter().for_each(|c| _ = writeln!(out, "- `{}`: {}", c.id, c.about));
+    if passed.is_empty() {
+        out.push_str("없습니다.\n");
+    }
+
     let mut groups: Vec<(String, Vec<&Experiment>)> = Vec::new();
     for &e in experiments.iter().rev() {
         let key = environment(e);
@@ -192,77 +260,85 @@ pub fn summary(
             None => groups.push((key, vec![e])),
         }
     }
-    let mut out = String::new();
-    let below: BTreeSet<&str> = definition
-        .candidates
-        .iter()
-        .map(|c| c.id.as_str())
-        .filter(|id| !allowed.contains(*id))
-        .collect();
+    let metrics = stats::paired_metrics(definition);
+    let measured = !metrics.is_empty() || definition.lists("pass_rate");
+    let (mut tables, mut upper_bound) = (String::new(), false);
     for (env, group) in &groups {
         let Some(newest) = group.last() else { continue };
         let date = newest.started_at.get(..10).unwrap_or_default();
         let link = link_prefix.map_or(String::new(), |p| {
-            format!(" · [실험 기록]({p}evidence/{}/report.md)", newest.experiment_id)
+            format!(" · [테스트 기록]({p}evidence/{}/report.md)", newest.experiment_id)
         });
-        let _ = writeln!(out, "**{env}** · {date}{link}\n");
-        let before = out.len();
-        if definition.lists("pass_rate")
-            && let Some(line) = accuracy(group, allowed)
-        {
-            let _ = writeln!(out, "- {line}");
-        }
-        let metrics = stats::paired_metrics(definition);
-        if definition.protocol.rounds == 0 {
-            let lines: Vec<String> = metrics
-                .iter()
-                .filter_map(|m| agreed(m, group, &below, |e| stats::compare(e, None, m, allowed)))
-                .collect();
-            bullets(
-                &mut out,
-                "모든 방법이 맞게 답한 실행만 짝지어 비교했다(모든 상황을 합침)",
-                &lines,
-            );
-        } else {
-            for case in definition.cases.iter().filter(|c| c.timed) {
-                let verdict =
-                    |m| agreed(m, group, &below, |e| stats::compare(e, Some(&case.id), m, allowed));
-                bullets(
-                    &mut out,
-                    &case.about,
-                    &metrics.iter().filter_map(|m| verdict(m)).collect::<Vec<_>>(),
-                );
-            }
-        }
-        if out.len() > before {
-            out.push('\n');
+        let _ = writeln!(tables, "**{env}** · {date}{link}\n");
+        if measured {
+            let full = link_prefix.is_none();
+            results(definition, group, allowed, full, &mut upper_bound, &mut tables);
         }
     }
 
-    let names: Vec<String> = definition
-        .candidates
-        .iter()
-        .filter(|c| allowed.contains(&c.id))
-        .map(|c| format!("`{}`", c.id))
-        .collect();
-    let names = if names.is_empty() { "없음".into() } else { names.join(", ") };
-    let _ = writeln!(out, "맞게 답한 방법: {names}");
+    let mut notes: Vec<String> = Vec::new();
+    if measured {
+        let mut numbers = "표의 숫자는";
+        if definition.lists("pass_rate") {
+            notes.push("정답은 전체 실행 중 정답이 나온 횟수입니다.".into());
+            numbers = "나머지 숫자는";
+        }
+        // 정답률만 측정하면 중앙값도, 부호 검정으로 정한 굵은 숫자도 없다.
+        if !metrics.is_empty() {
+            notes.push(match rounds {
+                0 => format!("{numbers} 모든 방법이 정답을 맞힌 실행끼리만 비교한 중앙값입니다."),
+                _ => format!(
+                    "통과한 방법만 케이스마다 {rounds}번씩 번갈아 실행했고, {numbers} 중앙값입니다."
+                ),
+            });
+            // 10번보다 적게 측정한 시간은 비교하지 않으므로 굵은 숫자를 설명하지 않는다.
+            match rounds {
+                0 => notes.push("굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01).".into()),
+                10.. => notes.push(format!(
+                    "굵은 숫자가 1위입니다. 다른 모든 방법보다 {rounds}번 중 {}번 이상 앞섰을 때만 표시합니다(부호 검정 p < 0.01).",
+                    stats::wins_needed(rounds)
+                )),
+                _ => {}
+            }
+        }
+        if metrics.contains(&"peak_memory") {
+            notes.push("메모리는 가장 많이 쓴 프로세스 하나의 값이라서, 프로세스를 여러 개 띄우는 방법은 전체로 보면 이보다 더 씁니다.".into());
+        }
+    }
+    if upper_bound {
+        notes.push("'이하'라고 적힌 값은 그보다 작아서 정확히 재지 못한 것입니다.".into());
+    }
+    if link_prefix.is_some() {
+        notes.push("실행한 명령과 도구 버전은 테스트 기록에 있습니다.".into());
+    }
+    let title = if measured { "측정 결과" } else { "테스트 환경" };
+    let _ = write!(out, "\n### {title}\n\n");
+    if !notes.is_empty() {
+        let _ = write!(out, "{}\n\n", notes.join(" "));
+    }
+    out.push_str(&tables);
+
     let (mut failed, mut unavailable) = (Vec::new(), Vec::new());
     for c in definition.candidates.iter().filter(|c| !allowed.contains(&c.id)) {
-        // 여러 실험의 이유를 모두 모은다. 한 번이라도 틀린 상황은 빠지지 않는다.
+        // 여러 테스트 기록의 이유를 모두 모은다. 한 번이라도 틀린 테스트 케이스는 빠지지 않는다.
         let entry = |status| {
-            let mut lines: Vec<String> = Vec::new();
+            let mut lines = vec![format!("- `{}`: {}", c.id, c.about)];
             let mut found = false;
             for (_, record) in records(experiments, &c.id).filter(|(_, r)| r.status == status) {
                 found = true;
-                for reason in &record.reasons {
+                // 틀린 이유는 저장된 문장이 아니라 실행 기록에서 다시 만든다.
+                let reasons = match status {
+                    Status::Failed => judge::status(definition, record).1,
+                    _ => record.reasons.clone(),
+                };
+                for reason in reasons {
                     let line = format!("  - {reason}");
                     if !lines.contains(&line) {
                         lines.push(line);
                     }
                 }
             }
-            found.then(|| format!("- `{}`\n{}", c.id, lines.join("\n")))
+            found.then(|| lines.join("\n"))
         };
         if let Some(text) = entry(Status::Failed) {
             failed.push(text);
@@ -270,9 +346,10 @@ pub fn summary(
             unavailable.push(text);
         }
     }
-    for (title, list) in [("틀린 방법", failed), ("실행하지 못한 방법", unavailable)] {
+    for (title, list) in [("실패한 방법", failed), ("실행하지 못한 방법", unavailable)]
+    {
         if !list.is_empty() {
-            let _ = write!(out, "\n{title}:\n\n{}\n", list.join("\n"));
+            let _ = write!(out, "### {title}\n\n{}\n\n", list.join("\n"));
         }
     }
     out.trim_end().to_string()
@@ -283,28 +360,32 @@ pub fn summary_of_one(definition: &Definition, experiment: &Experiment) -> Strin
 }
 
 fn table(out: &mut String, head: &[String], rows: &[Vec<String>]) {
-    let _ = writeln!(out, "| {} |\n|{}", head.join(" | "), " --- |".repeat(head.len()));
-    rows.iter().for_each(|row| _ = writeln!(out, "| {} |", row.join(" | ")));
+    let line = |cells: &[String]| {
+        let cells: Vec<String> = cells.iter().map(|c| c.replace('|', "\\|")).collect();
+        format!("| {} |", cells.join(" | "))
+    };
+    let _ = writeln!(out, "{}\n|{}", line(head), " --- |".repeat(head.len()));
+    rows.iter().for_each(|row| _ = writeln!(out, "{}", line(row)));
 }
 
 fn correctness(definition: &Definition, experiment: &Experiment, out: &mut String) {
     let env_floor = experiment.environment.memory_floor_bytes;
-    let mut head = vec!["방법".to_string()];
-    head.extend(definition.cases.iter().map(|c| c.id.clone()));
-    let rows: Vec<Vec<String>> = experiment
-        .candidates
+    let mut head = vec!["케이스".to_string()];
+    head.extend(experiment.candidates.iter().map(|c| format!("`{}`", c.id)));
+    let rows: Vec<Vec<String>> = definition
+        .cases
         .iter()
-        .map(|candidate| {
-            let mut row = vec![format!("`{}`", candidate.id)];
-            row.extend(definition.cases.iter().map(|case| {
+        .map(|case| {
+            let mut row = vec![case.short().to_string()];
+            row.extend(experiment.candidates.iter().map(|candidate| {
                 let trials: Vec<_> =
                     candidate.trials.iter().filter(|t| t.case == case.id).collect();
                 if candidate.status == Status::Unavailable {
                     return "실행 못 함".into();
                 }
                 let passed = trials.iter().filter(|t| t.pass).count();
-                let mut cell = format!("{passed}/{} 정답", trials.len());
-                // 시간 재는 판이 없는 평가(rounds = 0)는 맞게 답한 실행의 값을 정답률 옆에 적는다.
+                let mut cell = format!("{}번 중 {passed}번", trials.len());
+                // 시간 측정 회차가 없는 테스트(rounds = 0)는 맞게 답한 실행의 값을 정답률 옆에 적는다.
                 if experiment.protocol.rounds == 0 {
                     for metric in stats::paired_metrics(definition) {
                         let values = stats::correct_trials(candidate, Some(&case.id), metric);
@@ -319,14 +400,14 @@ fn correctness(definition: &Definition, experiment: &Experiment, out: &mut Strin
                     }
                 }
                 if candidate.rounds.iter().any(|r| r.case == case.id && !r.correct) {
-                    cell.push_str(" · 시간 재는 중 틀림");
+                    cell.push_str(" · 시간 측정 중 틀림");
                 }
                 cell
             }));
             row
         })
         .collect();
-    out.push_str("\n## 정답 확인\n\n");
+    out.push_str("\n## 케이스별 정답 횟수\n\n");
     table(out, &head, &rows);
 }
 
@@ -335,9 +416,10 @@ fn timings(definition: &Definition, experiment: &Experiment, out: &mut String) {
     if metrics.is_empty() {
         return;
     }
+    let labels: Vec<String> = metrics.iter().map(|m| label(m)).collect();
     for case in definition.cases.iter().filter(|c| c.timed) {
         let mut head = vec!["방법".to_string()];
-        head.extend(metrics.iter().map(|m| format!("{} 중앙값 (최소 ~ 최대)", label(m))));
+        head.extend(labels.iter().cloned());
         let rows: Vec<Vec<String>> = experiment
             .candidates
             .iter()
@@ -357,14 +439,16 @@ fn timings(definition: &Definition, experiment: &Experiment, out: &mut String) {
             .collect();
         let _ = write!(
             out,
-            "\n## 시간을 잰 결과: {}\n\n{}판, 판마다 한 번씩 번갈아 실행했다.\n\n",
-            case.about, experiment.protocol.rounds
+            "\n## {}: {}\n\n{}번씩 번갈아 실행한 중앙값입니다. 괄호 안은 최솟값과 최댓값입니다.\n\n",
+            labels.join(", "),
+            case.short(),
+            experiment.protocol.rounds
         );
         table(out, &head, &rows);
     }
 }
 
-/// 후보가 보고한 값. rounds = 0이면 맞게 답한 실행의 것만 쓴다.
+/// 방법이 보고한 값. rounds = 0이면 맞게 답한 실행의 것만 쓴다.
 fn counted(c: &CandidateRecord, correct_only: bool) -> Vec<&BTreeMap<String, serde_json::Value>> {
     let trials = c.trials.iter().filter(|t| !correct_only || t.pass);
     trials.filter_map(|t| t.reported.as_ref()).collect()
@@ -396,16 +480,15 @@ fn reported(experiment: &Experiment, out: &mut String) {
                 } else if numbers.len() == values.len() {
                     number(stats::median(numbers))
                 } else {
-                    let texts: BTreeSet<String> =
-                        values.iter().map(|v| v.to_string().replace('|', "\\|")).collect();
+                    let texts: BTreeSet<String> = values.iter().map(|v| v.to_string()).collect();
                     texts.into_iter().collect::<Vec<_>>().join(", ")
                 }
             }));
             row
         })
         .collect();
-    let which = if experiment.protocol.rounds == 0 { "맞게 답한 실행" } else { "실행" };
-    let _ = write!(out, "\n## 방법이 보고한 값 ({which}의 중앙값)\n\n");
+    let which = if experiment.protocol.rounds == 0 { "정답을 맞힌" } else { "모든" };
+    let _ = write!(out, "\n## 방법이 직접 기록한 값\n\n{which} 실행의 중앙값입니다.\n\n");
     table(out, &head, &rows);
 }
 
@@ -413,13 +496,13 @@ pub fn report(definition: &Definition, experiment: &Experiment) -> String {
     let e = experiment;
     let env = &e.environment;
     let commit = match &e.git_commit {
-        Some(c) if e.committed_before_run => format!("{c} (실행 전에 커밋한 정의)"),
-        Some(c) => format!("{c} (정의를 커밋하지 않고 실행했다)"),
+        Some(c) if e.committed_before_run => format!("{c} (테스트 정의를 커밋한 뒤에 실행)"),
+        Some(c) => format!("{c} (테스트 정의를 커밋하지 않고 실행)"),
         None => "git 없음".into(),
     };
     let mut out = format!(
-        "# {}\n\n- 실험: {}\n- 시각: {} ~ {}\n- 커밋: {commit}\n",
-        definition.title, e.experiment_id, e.started_at, e.ended_at
+        "# {}\n\n이 저장소의 테스트 도구 `efg`가 자동으로 만든 보고서입니다. 테스트에 쓴 파일은 이 폴더의 `definition/`에, 정답은 `expected/`에, 방법마다 나온 출력은 `raw/`에 있습니다.\n\n- 테스트 이름: {}\n- 실행한 시각: {} ~ {}\n- 커밋: {commit}\n",
+        definition.title, e.evaluation_id, e.started_at, e.ended_at
     );
     let _ = writeln!(
         out,
@@ -431,20 +514,20 @@ pub fn report(definition: &Definition, experiment: &Experiment) -> String {
     );
     let _ = writeln!(
         out,
-        "- bash: {}\n- 시작할 때 1분 평균 부하: {}",
+        "- bash: {}\n- 시작할 때 시스템 부하(1분 load average): {}",
         env.bash_version, env.load_average_1m
     );
     env.env.iter().for_each(|(k, v)| _ = writeln!(out, "- 환경 변수: `{k}={v}`"));
     env.pass_env
         .iter()
-        .for_each(|k| _ = writeln!(out, "- 넘겨받은 환경 변수(값은 남기지 않음): `{k}`"));
-    out.push_str("- 원본 출력에서 홈 폴더 경로와 pass_env 환경 변수의 값은 가렸다. 정답에 들어 있는 값은 가리지 않는다.\n");
+        .for_each(|k| _ = writeln!(out, "- 넘겨준 환경 변수(저장된 출력에서 값을 가림): `{k}`"));
+    out.push_str("- 저장된 출력에서 홈 폴더 경로는 `~`로 가렸습니다. 정답에 들어 있는 값은 가리지 않습니다.\n");
     let _ = write!(out, "\n## 결과 요약\n\n{}\n", summary_of_one(definition, e));
     if let Some(p) = &definition.problem {
         let _ = write!(out, "\n## 문제\n\n{}\n\n", p.description);
-        let _ = writeln!(out, "- 성공: {}\n- 실패: {}", p.success, p.failure);
+        let _ = writeln!(out, "- 통과: {}\n- 실패: {}", p.success, p.failure);
     }
-    out.push_str("\n## 재는 값\n\n");
+    out.push_str("\n## 무엇을 왜 측정했나\n\n");
     for m in &definition.metrics {
         let _ = writeln!(out, "- {}: {}", label(&m.name), m.why);
     }
@@ -455,27 +538,30 @@ pub fn report(definition: &Definition, experiment: &Experiment) -> String {
     let data = &definition.dataset;
     let _ = write!(
         out,
-        "\n## 자료\n\n- id: {}\n- sha256: {}\n- 특징: {}\n- 사용 권리: {}\n- 출처: {}\n\n",
-        data.id, e.dataset.sha256, data.traits, data.rights, data.source
+        "\n## 테스트 데이터\n\n- 이름: {}\n- 구성: {}\n- 만든 방법: {}\n- 사용 권리: {}\n- sha256: {}\n\n",
+        data.id, data.traits, data.source, data.rights, e.dataset.sha256
     );
     let rows: Vec<Vec<String>> = e
         .dataset
         .cases
         .iter()
         .map(|c| {
-            vec![c.case.clone(), c.files.to_string(), c.bytes.to_string(), c.input_sha256.clone()]
+            let case = definition.cases.iter().find(|d| d.id == c.case);
+            let name = case.map_or(c.case.as_str(), |d| d.short()).to_string();
+            let [files, bytes] = [c.files as f64, c.bytes as f64].map(number);
+            vec![name, files, bytes, c.input_sha256.clone()]
         })
         .collect();
-    table(&mut out, &["상황", "파일 수", "바이트", "입력 해시"].map(String::from), &rows);
-    out.push_str("\n## 도구와 명령\n");
+    table(&mut out, &["케이스", "파일 수", "크기(바이트)", "입력 sha256"].map(String::from), &rows);
+    out.push_str("\n## 실행한 명령과 도구 버전\n");
     for c in &e.candidates {
         let _ = write!(out, "\n### `{}`\n\n", c.id);
         c.tools.iter().for_each(|t| _ = writeln!(out, "- {}: {}", t.name, t.version));
         let _ = write!(out, "\n```bash\n{}\n```\n", c.command.trim_end());
     }
-    out.push_str("\n## 알려진 한계\n\n");
+    out.push_str("\n## 한계\n\n");
     if definition.limitations.is_empty() {
-        out.push_str("적은 것이 없다.\n");
+        out.push_str("적어 둔 한계가 없습니다.\n");
     }
     definition.limitations.iter().for_each(|l| _ = writeln!(out, "- {l}"));
     let checkout = e
@@ -484,8 +570,8 @@ pub fn report(definition: &Definition, experiment: &Experiment) -> String {
         .filter(|_| e.committed_before_run)
         .map_or(String::new(), |c| format!("git checkout {c}\n"));
     let _ =
-        write!(out, "\n## 다시 해 보기\n\n```bash\n{checkout}efg run {}\n```\n", e.evaluation_id);
-    out.push_str("\n## 검증 방법\n\n이 폴더에서 다음을 실행한다.\n\n```bash\nshasum -a 256 -c SHA256SUMS\n```\n");
+        write!(out, "\n## 다시 실행하기\n\n```bash\n{checkout}efg run {}\n```\n", e.evaluation_id);
+    out.push_str("\n## 기록이 바뀌지 않았는지 확인하기\n\n이 폴더에서 실행합니다.\n\n```bash\nshasum -a 256 -c SHA256SUMS\n```\n");
     out
 }
 
