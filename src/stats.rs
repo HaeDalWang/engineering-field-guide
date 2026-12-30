@@ -11,13 +11,10 @@ pub const TIMED_METRICS: [&str; 3] = ["wall", "cpu", "peak_memory"];
 
 pub enum Verdict {
     Nobody,
-    Single(String),
+    Single,
     /// wins/samples는 가장 적게 이긴 상대와의 짝 수다.
     Winner {
         id: String,
-        value: f64,
-        next: String,
-        next_value: f64,
         wins: usize,
         samples: usize,
     },
@@ -25,11 +22,7 @@ pub enum Verdict {
     Higher(String),
     TooFew,
     TooShort,
-    Unclear {
-        best: String,
-        value: f64,
-        rivals: Vec<String>,
-    },
+    Unclear,
 }
 
 impl Verdict {
@@ -108,7 +101,7 @@ pub fn sign_p(n: usize, w: usize) -> f64 {
     (2.0 * sum).min(1.0)
 }
 
-/// 문장의 중앙값, 순위, 전적, L3 판정이 모두 쓰는 값. 남은 후보 모두에게 값이 있는 (케이스, 번호)만 남긴다.
+/// 표의 중앙값, 1위, 전적, L3 판정이 모두 쓰는 값. 남은 후보 모두에게 값이 있는 (케이스, 번호)만 남긴다.
 /// case가 있으면 그 케이스의 시간 재는 판(통과한 후보만), 없으면 모든 케이스의 맞은 시행이다.
 fn compared<'a>(
     candidates: &'a [CandidateRecord],
@@ -166,39 +159,20 @@ fn best_of(metric: &str, floor: f64, mut entries: Vec<(&str, Vec<f64>)>) -> Verd
     entries.sort_by(|a, b| median_of(&a.1).total_cmp(&median_of(&b.1)));
     match &entries[..] {
         [] => return Verdict::Nobody,
-        [only] => return Verdict::Single(only.0.into()),
+        [_] => return Verdict::Single,
         [first, ..] if first.1.len() < MIN_SAMPLES => return Verdict::TooFew,
         _ => {}
     }
     for (id, values) in &entries {
         let others = entries.iter().filter(|(other, _)| other != id);
         let duels: Option<Vec<(usize, usize)>> =
-            others.clone().map(|(_, b)| beats(metric, floor, values, b)).collect();
+            others.map(|(_, b)| beats(metric, floor, values, b)).collect();
         // 가장 아슬아슬했던 상대의 전적을 적는다.
-        if let Some(&(wins, n)) = duels.as_ref().and_then(|d| d.iter().min_by_key(|d| d.0))
-            && let Some(next) = others.clone().next()
-        {
-            return Verdict::Winner {
-                id: (*id).into(),
-                value: median_of(values),
-                next: next.0.into(),
-                next_value: median_of(&next.1),
-                wins,
-                samples: n,
-            };
+        if let Some(&(wins, n)) = duels.as_ref().and_then(|d| d.iter().min_by_key(|d| d.0)) {
+            return Verdict::Winner { id: (*id).into(), wins, samples: n };
         }
     }
-    let best = &entries[0];
-    if too_short(metric, median_of(&best.1)) {
-        Verdict::TooShort
-    } else {
-        let rivals = entries[1..]
-            .iter()
-            .filter(|r| beats(metric, floor, &best.1, &r.1).is_none())
-            .map(|r| r.0.into())
-            .collect();
-        Verdict::Unclear { best: best.0.into(), value: median_of(&best.1), rivals }
-    }
+    if too_short(metric, median_of(&entries[0].1)) { Verdict::TooShort } else { Verdict::Unclear }
 }
 
 /// 시간을 재는 판이 없으면(case 없음) 맞게 답한 시행끼리라 탈락한 후보도 견준다.
@@ -210,6 +184,23 @@ pub fn compare(
 ) -> Verdict {
     let floor = floor_of(experiment, metric);
     best_of(metric, floor, compared(&experiment.candidates, floor, case, metric, allowed))
+}
+
+/// 표에 적는 방법별 중앙값. compare가 1위를 정할 때 쓰는 값과 같다.
+pub fn medians<'a>(
+    experiment: &'a Experiment,
+    case: Option<&str>,
+    metric: &str,
+    allowed: &BTreeSet<String>,
+) -> BTreeMap<&'a str, f64> {
+    let floor = floor_of(experiment, metric);
+    let set = compared(&experiment.candidates, floor, case, metric, allowed);
+    set.iter().filter(|(_, v)| !v.is_empty()).map(|(id, v)| (*id, median_of(v))).collect()
+}
+
+/// n번 중 몇 번 앞서야 부호 검정 p < 0.01인가. n은 MIN_SAMPLES 이상이어야 한다.
+pub fn wins_needed(n: usize) -> usize {
+    (n / 2 + 1..n).find(|&w| sign_p(n, w) < 0.01).unwrap_or(n)
 }
 
 /// 모든 케이스를 합친 (통과 수, 시행 수)
@@ -236,17 +227,14 @@ pub fn pass_rate(experiment: &Experiment, allowed: &BTreeSet<String>) -> Verdict
     entries.sort_by(|a, b| b.2.cmp(&a.2).then(rate(b).total_cmp(&rate(a))));
     match &entries[..] {
         [] | [(_, _, false), ..] => Verdict::Nobody,
-        [only] => Verdict::Single(only.0.into()),
+        [_] => Verdict::Single,
         [best, rest @ ..] => {
             if entries.iter().any(|e| (e.1.1 as usize) < MIN_SAMPLES) {
-                return Verdict::TooFew;
-            }
-            let rivals: Vec<String> =
-                rest.iter().filter(|r| !higher_rate(best.1, r.1)).map(|r| r.0.into()).collect();
-            if rivals.is_empty() {
+                Verdict::TooFew
+            } else if rest.iter().all(|r| higher_rate(best.1, r.1)) {
                 Verdict::Higher(best.0.into())
             } else {
-                Verdict::Unclear { best: best.0.into(), value: rate(best), rivals }
+                Verdict::Unclear
             }
         }
     }
@@ -310,6 +298,11 @@ mod tests {
             assert!((sign_p(n, w) - p).abs() < 1e-12, "{w}/{n}");
         }
         assert_eq!(sign_p(10, 0), 1.0);
+    }
+
+    #[test]
+    fn smallest_number_of_wins() {
+        assert_eq!([10, 15, 20].map(wins_needed), [10, 13, 17]);
     }
 
     #[test]

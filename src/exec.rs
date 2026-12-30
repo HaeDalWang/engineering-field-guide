@@ -43,7 +43,7 @@ pub fn run(
     timeout: Duration,
 ) -> Result<Outcome, String> {
     if interrupted() {
-        return Err("중단됐다.".into());
+        return Err("중단됐습니다.".into());
     }
     let create = |path: &Path| File::create(path).map_err(|e| crate::files::text_error(path, e));
     let (out, err) = (create(stdout)?, create(stderr)?);
@@ -58,7 +58,7 @@ pub fn run(
         .stderr(err)
         .process_group(0)
         .spawn()
-        .map_err(|e| format!("bash를 실행하지 못했다: {e}"))?;
+        .map_err(|e| format!("bash를 실행하지 못했습니다: {e}"))?;
     let pid = child.id() as libc::pid_t;
 
     let (done, waiting) = mpsc::channel::<()>();
@@ -100,7 +100,7 @@ pub fn run(
     }
     let wall_ms = start.elapsed().as_secs_f64() * 1000.0;
     if interrupted() {
-        return Err("중단됐다.".into());
+        return Err("중단됐습니다.".into());
     }
     let ms = |t: libc::timeval| t.tv_sec as f64 * 1000.0 + t.tv_usec as f64 / 1000.0;
     // ru_maxrss 단위: macOS는 바이트, Linux는 KiB

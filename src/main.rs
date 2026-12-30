@@ -13,8 +13,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "사용법:
-  efg run <eval-id>     실험하고 근거를 evidence/에 남긴다
-  efg check [--fix]     근거를 다시 채점하고, guide/의 글이 근거와 맞는지 본다";
+  efg run <테스트 이름>   테스트를 실행하고 결과를 evidence/에 저장합니다
+  efg check [--fix]       저장된 결과를 다시 채점하고, guide/ 글의 테스트 결과가 맞는지 검사합니다
+                          --fix를 붙이면 글의 테스트 결과를 새로 씁니다";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -25,7 +26,7 @@ fn main() -> ExitCode {
         return fail(USAGE);
     }
     let Some(root) = find_root() else {
-        return fail("evals/ 폴더가 있는 상위 폴더를 찾지 못했다.");
+        return fail("evals/ 폴더를 찾지 못했습니다. 가이드 저장소 안에서 실행하세요.");
     };
     let outcome = match args[..] {
         ["run", id] => run::run(&root, id).map(|()| ExitCode::SUCCESS),
