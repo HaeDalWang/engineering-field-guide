@@ -45,13 +45,13 @@ staging/web-0
 
 ## 결과 확인
 
-`kubectl describe pod <이름> -n <namespace>`를 실행해 `Conditions`의 `Ready`가 `False`인지 봅니다. 왜 준비가 안 됐는지는 같은 출력의 컨테이너 상태와 `Events`에서 확인합니다. 아무것도 출력되지 않았으면 `pods.json`을 저장한 클러스터와 namespace가 맞는지 확인합니다. 저장한 뒤에 바뀐 상태는 결과에 반영되지 않습니다.
+`kubectl describe pod <이름> -n <namespace>`를 실행해 `Conditions`의 `Ready`가 `True`가 아닌지 봅니다. 왜 준비가 안 됐는지는 같은 출력의 컨테이너 상태와 `Events`에서 확인합니다. 아무것도 출력되지 않았으면 `pods.json`을 저장한 클러스터와 namespace가 맞는지 확인합니다. 저장한 뒤에 바뀐 상태는 결과에 반영되지 않습니다.
 
 ## 이렇게 하면 틀립니다
 
 - **phase가 `Running`이 아닌 Pod만 찾기**: 찾으려는 Pod은 모두 `Running`이라서 하나도 나오지 않고, 끝난 Job처럼 상관없는 Pod만 나옵니다.
-- **`containerStatuses`의 `ready`가 false인 컨테이너만 찾기**: 세 가지를 놓칩니다. sidecar의 상태는 `initContainerStatuses`에 있습니다. [readiness gate](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-readiness-gate)가 `False`이면 컨테이너가 모두 ready여도 Pod은 `Ready`가 아닙니다. 노드와 연결이 끊기면 `Ready` condition은 `False`가 되지만 컨테이너의 `ready`는 `true`로 남을 수 있습니다. 반대로 삭제 중인 Pod은 섞여 나옵니다.
-- **`Ready` condition만 보기**: 삭제 중인 Pod이 섞입니다. 빈 파일을 받으면 아무것도 출력하지 않고 exit code 0으로 끝납니다. `kubectl`이 실패해도 `>`로 만든 파일은 빈 채로 남으므로, 준비가 안 된 Pod이 없다고 잘못 읽을 수 있습니다.
+- **`containerStatuses`의 `ready`가 false인 컨테이너만 찾기**: 세 가지를 놓칩니다. `initContainers`에 `restartPolicy: Always`로 넣은 sidecar의 상태는 `containerStatuses`가 아니라 `initContainerStatuses`에 있습니다. [readiness gate](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-readiness-gate)가 `False`이면 컨테이너가 모두 ready여도 Pod은 `Ready`가 아닙니다. 노드와 연결이 끊기면 `Ready` condition은 `False`가 되지만 컨테이너의 `ready`는 `true`로 남을 수 있습니다. 반대로 삭제 중인 Pod은 섞여 나옵니다.
+- **`Running`인 Pod에서 `Ready` condition만 보기**: 삭제 중인 Pod이 섞입니다. 빈 파일을 받으면 아무것도 출력하지 않고 exit code 0으로 끝납니다. `kubectl`이 실패해도 `>`로 만든 파일은 빈 채로 남으므로, 준비가 안 된 Pod이 없다고 잘못 읽을 수 있습니다.
 
 ## 한계
 
@@ -89,6 +89,8 @@ staging/web-0
 ### 테스트 환경
 
 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
+
+**macOS 27.2.1 · Apple M5** · 2026-12-30 · [테스트 기록](../../evidence/pods-not-ready-20261230T055350Z/report.md)
 
 **Debian GNU/Linux 13 · AMD Ryzen 7 H 255 w/ Radeon 780M Graphics** · 2026-12-30 · [테스트 기록](../../evidence/pods-not-ready-20261230T055231Z/report.md)
 
