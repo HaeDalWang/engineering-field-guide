@@ -17,7 +17,7 @@
 
 ### python3 스크립트
 
-[find_key.py](../../skills/cloudtrail-key-activity/find_key.py)를 내려받아 실행합니다. 하위 폴더의 로그까지 모두 읽어서 이 키로 한 이벤트만 고르고, 중복된 이벤트는 한 번만 남깁니다. 결과를 파일로 저장하려면 끝에 `> events.tsv`를 붙입니다.
+[find_key.py](../../skills/cloudtrail-key-activity/find_key.py)를 내려받아 실행합니다. 하위 폴더의 로그까지 모두 읽어서 이 키로 실행한 이벤트만 고르고, 같은 이벤트(eventID가 같은 것)가 두 번 저장돼 있으면 한 번만 남깁니다. 결과를 파일로 저장하려면 끝에 `> events.tsv`를 붙입니다.
 
 ```bash
 python3 find_key.py "$INPUT" "$KEY"
@@ -75,6 +75,8 @@ fi
 - 직접 만든 가짜 로그로 테스트했습니다. 실제 로그는 이벤트가 더 크고 종류도 많습니다.
 
 ## 테스트 결과
+
+위에서 소개한 python3 스크립트는 `python`, jq 명령은 `jq`로 나옵니다. 나머지는 비교하려고 함께 테스트한 방법입니다.
 
 <!-- efg eval=cloudtrail-key-activity -->
 **[검증 단계](../../README.md#검증-단계) L3** (최고 L3): 결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.

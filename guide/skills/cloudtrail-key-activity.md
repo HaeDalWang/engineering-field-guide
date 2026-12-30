@@ -6,8 +6,8 @@
 
 Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는 필요 없습니다.
 
-1. 이 저장소의 `skills/cloudtrail-key-activity` 폴더를 내 프로젝트의 `.claude/skills/` 아래에 복사합니다.
-2. CloudTrail 로그(`.json.gz`)를 프로젝트 안의 폴더(예: `logs`)에 내려받습니다. 받은 그대로 두면 됩니다.
+1. 이 저장소의 `skills/cloudtrail-key-activity` 폴더를 통째로 내 프로젝트의 `.claude/skills/` 아래에 복사합니다. 복사하고 나면 `.claude/skills/cloudtrail-key-activity/SKILL.md`가 있어야 합니다.
+2. CloudTrail 로그(`.json.gz`)를 프로젝트 안의 폴더(예: `logs`)에 내려받습니다. 하위 폴더까지 모두 읽으므로 받은 그대로 두면 됩니다.
 3. 그 프로젝트 폴더에서 Claude Code를 실행하고, "액세스 키 AKIA…가 유출됐어. ./logs 폴더의 CloudTrail 로그에서 이 키로 한 일을 전부 찾아서 events.tsv로 저장해 줘"처럼 부탁합니다. 에이전트가 요청을 보고 스킬을 찾아 씁니다. 스킬을 직접 지정하려면 요청 앞에 `/cloudtrail-key-activity`를 붙입니다([Claude Code 문서](https://code.claude.com/docs/en/skills)).
 
 결과 형식은 [가이드의 결과 예시](../recipes/cloudtrail-key-activity.md#결과-예시)와 같습니다.
@@ -16,7 +16,7 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 
 같은 모델에 같은 프롬프트를 주고, 스킬이 있는지만 다르게 했습니다. 로그와 정답은 위에 링크한 가이드의 테스트와 같습니다.
 
-에이전트는 빈 폴더에서 시작합니다(스킬이 있는 쪽에는 스킬 파일만 들어 있습니다). 홈 폴더와 정답을 만드는 스크립트는 읽지 못하게 막았고, 네트워크도 막았습니다. 에이전트가 "다 찾았다"고 말해도 믿지 않고, 저장한 결과 파일을 정답과 비교했습니다.
+에이전트는 빈 폴더에서 시작합니다(스킬이 있는 쪽에는 스킬 파일만 들어 있습니다). 로그는 다른 폴더에 있고, 에이전트는 읽기만 할 수 있습니다. 홈 폴더와 정답을 만드는 스크립트는 읽지 못하게 막았고, 네트워크도 막았습니다. 에이전트가 "다 찾았다"고 말해도 믿지 않고, 저장한 결과 파일을 정답과 비교했습니다.
 
 ## 한계
 
@@ -24,6 +24,8 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 - Claude Code가 아닌 다른 에이전트로는 테스트하지 않았습니다.
 
 ## 테스트 결과
+
+시간과 토큰은 테스트 케이스 3개의 실행을 모두 합쳐 계산한 중앙값입니다.
 
 <!-- efg eval=skill-cloudtrail-key-activity candidate=with-skill -->
 **[검증 단계](../../README.md#검증-단계) L3** (최고 L3): 결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.
