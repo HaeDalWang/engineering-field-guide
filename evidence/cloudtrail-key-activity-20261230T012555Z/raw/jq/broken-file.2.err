@@ -1,0 +1,3 @@
+
+gzip: /tmp/efg-1-1798593955745448826/data/broken-file/input/AWSLogs/111122223333/CloudTrail/ap-northeast-2/2026/12/01/111122223333_CloudTrail_ap-northeast-2_20261201T0150Z_aadcbd7615a7b0de.json.gz: unexpected end of file
+jq: parse error: Unfinished string at EOF at line 1, column 332806

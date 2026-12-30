@@ -55,4 +55,34 @@ terraform_data.worker["b"]
 파일이 작아서 시간은 측정하지 않았습니다.
 
 <!-- efg eval=terraform-plan-destroys -->
+**[검증 단계](../../README.md#검증-단계) L2** (최고 L3): 통과 기준을 정해 놓고 케이스마다 3번 이상 실행해 모두 통과했습니다.
+
+### 테스트 케이스
+
+케이스마다 3번씩 실행해 출력을 정답과 비교했습니다. 한 번이라도 틀리면 실패입니다.
+
+- 삭제와 교체가 섞인 plan
+- 새로 만들기만 하는 plan (0건이 정답)
+- 리소스가 없는 plan (0건이 정답)
+- 저장하다 끊긴 plan: 에러가 나야 정상
+
+### 통과한 방법
+
+- `contains-delete`: `actions`에 `delete`가 들어 있는 리소스를 모두 고릅니다. 교체되는 리소스도 포함됩니다.
+
+### 테스트 환경
+
+실행한 명령과 도구 버전은 테스트 기록에 있습니다.
+
+**Debian GNU/Linux 13 · aarch64 · 컨테이너** · 2026-12-30 · [테스트 기록](../../evidence/terraform-plan-destroys-20261230T012555Z/report.md)
+
+**macOS 27.2.1 · Apple M5** · 2026-12-30 · [테스트 기록](../../evidence/terraform-plan-destroys-20261230T011932Z/report.md)
+
+### 실패한 방법
+
+- `text-grep`: 터미널에 나오는 plan 출력에서 `will be destroyed`를 검색합니다.
+  - 삭제와 교체가 섞인 plan: 정답 5건 중 2건이 빠졌습니다 (exit code 0)
+  - 저장하다 끊긴 plan: 에러가 나야 하는데 나지 않았습니다 (exit code 0)
+- `only-delete`: `actions`가 정확히 `["delete"]`인 리소스만 고릅니다.
+  - 삭제와 교체가 섞인 plan: 정답 5건 중 2건이 빠졌습니다 (exit code 0)
 <!-- /efg -->

@@ -1,0 +1,5 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, input folder: /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-13040-1798594233161101000/data/rare/input, output: ./answer.tsv"}
+Bash {"command":"set -o pipefail; python3 /private/tmp/agent.6W3OFp/.claude/skills/cloudtrail-key-activity/find_key.py \"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-13040-1798594233161101000/data/rare/input\" AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\" 2> \"$TMPDIR/err.txt\"; echo \"exit=$?\"; echo \"--- stderr:\"; cat \"$TMPDIR/err.txt\"; echo \"--- lines: $(wc -l < \"$TMPDIR/events.tsv\")\"; head -50 \"$TMPDIR/events.tsv\"","description":"Run the key-activity search script over the CloudTrail logs"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" ./answer.tsv && wc -l ./answer.tsv && tail -3 ./answer.tsv && awk -F'\\t' 'NF!=5' ./answer.tsv | wc -l","description":"Copy results to answer.tsv and verify column count"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" ./answer.tsv","description":"Copy event list to answer.tsv in current folder"}
+Read {"file_path":"/private/tmp/agent.6W3OFp/answer.tsv"}
