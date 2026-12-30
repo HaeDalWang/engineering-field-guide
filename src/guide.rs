@@ -201,7 +201,7 @@ fn grade(
             }
             let pool = if committed.is_empty() { counted.iter().collect() } else { committed };
             if !pool.iter().any(|e| stats::measured(&definition, e, &passing, &mine)) {
-                missing.push("L3: 다른 방법과 10번 이상 실행해 비교한 기록이 있어야 합니다 (eval.toml의 rounds가 10 이상이거나, 케이스 수 × trials가 10 이상)".into());
+                missing.push("L3: 다른 방법과 10번 이상 실행해 비교한 기록이 있어야 합니다. eval.toml의 metrics에 시간(wall)을 넣고 rounds를 10 이상으로 하거나, 정답률(pass_rate)을 넣고 케이스 수 × trials를 10 이상으로 하세요".into());
             }
             if missing.is_empty() { 3 } else { 2 }
         }
