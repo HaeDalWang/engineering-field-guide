@@ -5,6 +5,7 @@ limitations = [
   "에이전트 6개를 동시에 실행했습니다. 시간에는 API 응답이 느려지는 영향도 섞여 있습니다.",
   "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
   "입력 토큰에는 캐시에서 읽은 토큰도 들어 있어서 요금과 비례하지 않습니다.",
+  "계정의 사용량 한도가 다 찼을 때 실행해서 30번 모두 시작하지 못한 기록이 하나 있습니다(skill-cloudtrail-key-activity-20261230T015910Z, 정답 0번). 그 뒤로는 모델이 응답하는지 먼저 확인하고 시작합니다.",
   "작은 테스트를 먼저 해 보다가, 스킬의 스크립트가 macOS 샌드박스 안에서 멈추는 버그를 찾아 고쳤습니다. 이 테스트는 고친 스크립트로 실행했습니다.",
 ]
 
@@ -69,11 +70,11 @@ compare = "lines"
 [[candidates]]
 id = "without-skill"
 about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
-tools = { claude-code = "claude --version", jq = "jq --version" }
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh without-skill"
 
 [[candidates]]
 id = "with-skill"
 about = "Claude Haiku 5.5에 `cloudtrail-key-activity` 스킬을 주고 맡깁니다."
-tools = { claude-code = "claude --version", jq = "jq --version" }
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh with-skill"
