@@ -24,7 +24,7 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 - 결과가 0건이어도 키를 쓰지 않았다는 뜻은 아닙니다. 내려받지 않은 계정, 리전, 날짜가 있을 수 있습니다. 또 [AWS 문서](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html)에 따르면 이벤트에 액세스 키 ID(`accessKeyId`)가 없거나 비어 있을 수 있습니다.
 - 직접 만든 가짜 로그로 테스트했습니다. 실제 로그는 이벤트가 더 크고 종류도 많습니다.
 - 모델 하나(Claude Haiku 5.5), 문제 하나로만 테스트했습니다. 더 큰 모델에서는 차이가 줄어들 수 있습니다.
-- 같은 테스트를 두 번 했습니다. 아래 표는 두 번째 결과입니다. [첫 번째 테스트](../../evidence/skill-cloudtrail-key-activity-20261230T074131Z/report.md)에서는 스킬이 있는 쪽과 없는 쪽 모두 15번 중 14번만 맞혔습니다. 틀린 두 번은 결과 파일이 정해진 위치에 없었습니다. 줄어든 시간과 금액은 두 테스트 중 작은 쪽으로 적었습니다.
+- 매번 모두 맞히는 것은 아닙니다. 스크립트를 마지막으로 고치기 전에 한 [테스트](../../evidence/skill-cloudtrail-key-activity-20261230T074131Z/report.md)에서는 스킬이 있는 쪽과 없는 쪽 모두 15번 중 14번만 맞혔습니다. 틀린 두 번은 결과 파일이 정해진 위치에 없었습니다.
 - Claude Code가 아닌 다른 에이전트로는 테스트하지 않았습니다.
 
 ## 테스트 결과
