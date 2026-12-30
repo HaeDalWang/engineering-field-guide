@@ -11,7 +11,7 @@ Run the bundled script. It reads every `*.json.gz` and `*.json` under the folder
 
 Columns: eventTime, eventSource, eventName, sourceIPAddress, eventID.
 
-- Check the exit code. Not 0 means a file or a folder could not be read: say that the list is incomplete and name it from the error. Never hand over a partial list as complete.
+- Check the exit code. Not 0 means something in the folder was not read (broken or unreadable file, linked folder, other file type, or JSON that is not a delivered log file, such as saved `aws cloudtrail lookup-events` output): say that the list is incomplete and name it from the error. If the file clearly is not a log, move it out and run again. Never hand over a partial list as complete.
 - Empty output with exit code 0 means that no event in these logs carries this key ID. Do not turn that into "the key was not used": the folder may miss accounts, regions or days, and AWS documents that `accessKeyId` might not be present or might be an empty string.
 - Temporary keys obtained with this key are different keys. Look at every `sts.amazonaws.com` event in the output (`AssumeRole`, `AssumeRoot`, `GetSessionToken`, `GetFederationToken` and any other call that returns credentials), read the new key from `responseElements.credentials.accessKeyId` in the log, and run the script for each new key.
 
