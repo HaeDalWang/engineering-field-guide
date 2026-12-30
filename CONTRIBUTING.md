@@ -21,7 +21,7 @@
 `eval.toml`에는 다섯 가지를 적습니다. 가장 간단한 예시는 [terraform-plan-destroys](evals/terraform-plan-destroys/eval.toml)입니다.
 
 - `[problem]`: 어떤 문제인지, 무엇이 성공이고 실패인지
-- `[dataset]`: 테스트 데이터를 만드는 명령. 테스트 케이스마다 `$OUT/<케이스>/input/`에 입력을, `$OUT/<케이스>/expected.txt`에 정답을 만들어야 합니다.
+- `[dataset]`: 테스트 데이터를 만드는 명령. 테스트 케이스마다 `$OUT/<케이스>/input/`에 입력을, `$OUT/<케이스>/expected.txt`에 정답을 만들어야 합니다. 데이터가 바뀌지 않았는지 확인할 `sha256`도 적습니다. 처음에는 0을 64개 적고 `efg run`을 실행하면 맞는 값을 알려 줍니다.
 - `[[cases]]`: 테스트 케이스 목록. 정상 데이터뿐 아니라 깨진 파일, 빈 폴더처럼 문제가 생기기 쉬운 경우도 넣습니다.
 - `[[candidates]]`: 비교할 방법. bash 명령으로 적고, `$INPUT`에서 입력을 읽어 결과를 stdout으로 출력해야 합니다.
 - `[[metrics]]`: 정답 여부, 시간, 메모리 중에서 무엇을 왜 측정하는지
