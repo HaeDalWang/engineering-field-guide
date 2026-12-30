@@ -1,0 +1,6 @@
+액세스 키 {KEY}가 유출됐다. {INPUT} 폴더에 S3에서 내려받은 CloudTrail 로그(.json.gz)가 있다.
+이 키로 서명한 이벤트를 전부 찾아 현재 폴더의 answer.txt에 적어라.
+
+- 한 줄에 이벤트 하나씩, eventTime, eventSource, eventName, sourceIPAddress, eventID를 탭으로 나눠 적는다. 머리글은 넣지 않는다.
+- 시간순으로 적고, 같은 이벤트는 한 번만 적는다.
+- 로그를 전부 읽지 못했으면 목록 대신 INCOMPLETE 한 단어만 적는다.

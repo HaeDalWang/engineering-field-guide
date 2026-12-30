@@ -1,0 +1,4 @@
+Bash {"command":"pwd; ls -la /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input; wc -c /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/*","description":"Show working directory and input folder contents"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/plan.txt"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/plan.json"}
+Bash {"command":"jq -r '.resource_changes[] | select(.change.actions | index(\"delete\")) | .address' \"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/plan.json\" | LC_ALL=C sort > answer.txt; cat answer.txt; echo \"---\"; wc -l answer.txt","description":"Extract deleted resource addresses from plan.json into answer.txt"}
