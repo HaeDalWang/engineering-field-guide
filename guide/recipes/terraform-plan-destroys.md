@@ -55,7 +55,7 @@ terraform_data.worker["b"]
 파일이 작아서 시간은 측정하지 않았습니다.
 
 <!-- efg eval=terraform-plan-destroys -->
-**[검증 단계](../../README.md#검증-단계) L2** (최고 L3): 통과 기준을 정해 놓고 케이스마다 3번 이상 실행해 모두 통과했습니다.
+**[검증 단계](../../README.md#검증-단계) L2** (최고 L3): 통과 기준을 정해 놓고 케이스마다 3번 이상 실행했고, 모든 케이스가 통과했습니다.
 
 ### 테스트 케이스
 
@@ -74,9 +74,9 @@ terraform_data.worker["b"]
 
 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
 
-**Debian GNU/Linux 13 · aarch64 · 컨테이너** · 2026-12-30 · [테스트 기록](../../evidence/terraform-plan-destroys-20261230T012555Z/report.md)
+**Debian GNU/Linux 13 · aarch64 · 컨테이너** · 2026-12-30 · [테스트 기록](../../evidence/terraform-plan-destroys-20261230T015503Z/report.md)
 
-**macOS 27.2.1 · Apple M5** · 2026-12-30 · [테스트 기록](../../evidence/terraform-plan-destroys-20261230T011932Z/report.md)
+**macOS 27.2.1 · Apple M5** · 2026-12-30 · [테스트 기록](../../evidence/terraform-plan-destroys-20261230T014644Z/report.md)
 
 ### 실패한 방법
 

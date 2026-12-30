@@ -1,0 +1,80 @@
+title = "cloudtrail-key-activity 스킬을 주면 AI 에이전트가 더 잘하는지 비교하기"
+limitations = [
+  "모델 하나(Claude Haiku 5.5)로만 테스트했습니다. 더 큰 모델에서는 차이가 줄 수 있습니다.",
+  "문제 하나를 테스트 케이스 3개로 바꿔서 냈습니다. 다른 로그 조사에도 도움이 되는지는 확인하지 않았습니다.",
+  "에이전트 6개를 동시에 실행했습니다. 시간에는 API 응답이 느려지는 영향도 섞여 있습니다.",
+  "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
+  "입력 토큰에는 캐시에서 읽은 토큰도 들어 있어서 요금과 비례하지 않습니다.",
+  "계정의 사용량 한도가 다 찼을 때 실행해서 30번 모두 시작하지 못한 기록이 하나 있습니다(skill-cloudtrail-key-activity-20261230T015910Z, 정답 0번). 그 뒤로는 모델이 응답하는지 먼저 확인하고 시작합니다.",
+  "작은 테스트를 먼저 해 보다가, 스킬의 스크립트가 macOS 샌드박스 안에서 멈추는 버그를 찾아 고쳤습니다. 이 테스트는 고친 스크립트로 실행했습니다.",
+]
+
+[problem]
+description = "유출된 액세스 키가 한 일을 CloudTrail 로그에서 찾는 작업을 AI 에이전트에게 맡깁니다. 이 가이드의 스킬을 줬을 때와 주지 않았을 때를 비교합니다."
+scenario = "사고 대응 중에 로그 폴더와 키를 AI 에이전트에게 주고 이벤트 목록을 받습니다."
+goal = "같은 모델에 같은 프롬프트를 주고, 스킬이 있을 때와 없을 때의 정답률, 시간, 토큰을 비교합니다."
+success = "에이전트가 저장한 answer.tsv가 정답과 같습니다. 못 읽은 파일이 있으면 목록 대신 INCOMPLETE라고 적습니다."
+failure = "이벤트가 빠지거나 상관없는 이벤트가 섞입니다. 또는 깨진 파일이 있는데 완전한 목록처럼 적습니다."
+
+[dataset]
+id = "cloudtrail-synthetic-v1-agent"
+source = "cloudtrail-key-activity 테스트와 같은 make-data.py로 만듭니다. 폴더 6개 중 3개를 쓰고, broken-file의 정답만 INCOMPLETE로 바꿨습니다."
+rights = "직접 만든 가짜 데이터입니다. 계정 번호와 키는 AWS 문서에 나오는 예시 값이고, 실제 계정 정보나 개인정보는 없습니다."
+traits = "로그 파일 1,200개(이벤트 약 14만 건)가 든 폴더 1개, 로그 파일 24개가 든 폴더 2개. 다이제스트, 인사이트처럼 로그가 아닌 파일도 섞여 있어서 실제 파일 수는 더 많습니다."
+generate = 'python3 make-data.py "$OUT" && echo INCOMPLETE >"$OUT/broken-file/expected.txt"'
+prepare = "sh prepare.sh"
+sha256 = "f2fff178fbe17901b73324519cf1ac6fd7f210347ce6758ede456a3efcf17907"
+
+[protocol]
+trials = 5
+jobs = 6
+timeout_seconds = 300
+min_pass_rate = 0.8
+pass_env = ["HOME", "USER"]
+
+[env]
+KEY = "AKIAIOSFODNN7EXAMPLE"
+MODEL = "claude-haiku-5-5"
+
+[[metrics]]
+name = "pass_rate"
+why = "스킬이 정답을 맞히는 데 도움이 되는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+
+[[metrics]]
+name = "wall"
+why = "사고 대응 중에는 사람이 결과를 기다립니다."
+
+[[metrics]]
+name = "input_tokens"
+why = "에이전트가 헤매면 대화가 길어지고, 다시 읽는 토큰이 늘어납니다."
+
+[[metrics]]
+name = "output_tokens"
+why = "에이전트가 스크립트를 새로 짜면 늘어나고, 있는 스크립트를 실행하면 줄어듭니다."
+
+[[cases]]
+id = "rare"
+about = "키 이벤트가 적은 로그 (파일 1,200개 중 24개에만 이 키의 이벤트가 있음)"
+compare = "lines"
+
+[[cases]]
+id = "broken-file"
+about = "깨진 파일이 섞인 로그 (목록 대신 `INCOMPLETE`라고 적어야 정답)"
+compare = "lines"
+
+[[cases]]
+id = "gitignored"
+about = "`.gitignore`에 걸린 로그 (git 저장소 안에 있고, `.gitignore`에 `*.gz`가 있음)"
+compare = "lines"
+
+[[candidates]]
+id = "without-skill"
+about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh without-skill"
+
+[[candidates]]
+id = "with-skill"
+about = "Claude Haiku 5.5에 `cloudtrail-key-activity` 스킬을 주고 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh with-skill"

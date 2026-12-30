@@ -17,7 +17,7 @@ rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | s
 
 로그 폴더가 git 저장소 안에 있고 `.gitignore`에 `*.gz`가 있어서, ripgrep(`rg`)이 로그 파일을 전부 건너뛴 것입니다. 이 결과만 보면 유출된 키로 아무 일도 없었다고 오해하게 됩니다.
 
-그래서 이 가이드에는 정답과 비교해 본 명령만 올립니다. 위 테스트의 전체 기록은 [report.md](evidence/cloudtrail-key-activity-20261230T012217Z/report.md)에 있습니다.
+그래서 이 가이드에는 정답과 비교해 본 명령만 올립니다. 위 테스트의 전체 기록은 [report.md](evidence/cloudtrail-key-activity-20261230T015121Z/report.md)에 있습니다.
 
 ## 가이드 목록
 
