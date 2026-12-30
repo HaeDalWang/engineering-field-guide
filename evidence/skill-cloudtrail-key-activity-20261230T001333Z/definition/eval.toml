@@ -1,0 +1,78 @@
+title = "cloudtrail-key-activity 스킬이 있으면 에이전트가 더 잘하는가"
+limitations = [
+  "모델 하나(Claude Haiku 5.5)로만 쟀다. 더 큰 모델에서는 차이가 줄 수 있다.",
+  "문제 하나를 상황 3개로 바꿔 냈다. 다른 로그 조사에도 도움이 되는지는 모른다.",
+  "실행 6개를 동시에 돌려 쟀다. 시간에는 API가 붐비는 정도가 섞여 있다.",
+  "모델의 답은 매번 달라서 다시 돌리면 숫자가 조금 바뀐다.",
+  "입력 토큰에는 캐시에서 읽은 토큰이 들어 있다. 요금과 비례하지 않는다.",
+]
+
+[problem]
+description = "유출된 액세스 키가 한 일을 CloudTrail 로그에서 찾는 일을 에이전트에게 맡긴다. 이 가이드의 스킬을 줬을 때와 안 줬을 때를 비교한다."
+scenario = "사고 대응 중에 에이전트에게 로그 폴더와 키를 주고 목록을 받는다."
+goal = "같은 모델과 같은 지시문으로, 스킬 폴더가 있는 쪽과 없는 쪽의 정답률·시간·토큰을 잰다."
+success = "answer.tsv가 정답과 같다. 읽지 못한 파일이 있으면 목록 대신 INCOMPLETE라고 적는다."
+failure = "이벤트가 빠지거나 더해진다. 깨진 파일이 있는데 완전한 목록인 것처럼 적는다."
+
+[dataset]
+id = "cloudtrail-synthetic-v1-agent"
+source = "도구 평가 cloudtrail-key-activity와 같은 make-data.py. 만든 폴더 가운데 3개를 쓰고, broken-file의 정답만 INCOMPLETE로 바꿨다."
+rights = "직접 만든 가짜 자료. 계정 번호와 키는 AWS 문서의 예시 값이고 실제 계정·사람 정보가 없다."
+traits = "로그 파일 1,200개·이벤트 약 14만 건인 폴더 1개와 파일 24개짜리 폴더 2개"
+generate = 'python3 make-data.py "$OUT" && echo INCOMPLETE >"$OUT/broken-file/expected.txt"'
+prepare = "sh prepare.sh"
+sha256 = "f2fff178fbe17901b73324519cf1ac6fd7f210347ce6758ede456a3efcf17907"
+
+[protocol]
+trials = 5
+jobs = 6
+timeout_seconds = 300
+min_pass_rate = 0.8
+pass_env = ["HOME", "USER"]
+
+[env]
+KEY = "AKIAIOSFODNN7EXAMPLE"
+MODEL = "claude-haiku-5-5"
+
+[[metrics]]
+name = "pass_rate"
+why = "스킬이 문제 해결 능력을 올리는지 보는 가장 중요한 값이다. 정답은 자료를 만든 스크립트가 정하고, 에이전트의 자기 평가는 쓰지 않는다."
+
+[[metrics]]
+name = "wall"
+why = "사고 대응 중에는 사람이 결과를 기다린다."
+
+[[metrics]]
+name = "input_tokens"
+why = "에이전트가 헤맬수록 대화가 길어지고 다시 읽는 양이 늘어난다."
+
+[[metrics]]
+name = "output_tokens"
+why = "스크립트를 매번 새로 쓰는지, 있는 것을 돌리는지가 드러난다."
+
+[[cases]]
+id = "rare"
+about = "키가 로그 파일 100개 중 1개에만 나온다"
+compare = "lines"
+
+[[cases]]
+id = "broken-file"
+about = "내려받다 끊긴 파일이 하나 있다"
+compare = "lines"
+
+[[cases]]
+id = "gitignored"
+about = "로그 폴더가 *.gz를 무시하는 git 저장소 안에 있다"
+compare = "lines"
+
+[[candidates]]
+id = "without-skill"
+about = "스킬 없이 지시문만 받은 에이전트"
+tools = { claude-code = "claude --version", jq = "jq --version" }
+run = "bash agent.sh without-skill"
+
+[[candidates]]
+id = "with-skill"
+about = "프로젝트 폴더에 cloudtrail-key-activity 스킬이 있는 에이전트"
+tools = { claude-code = "claude --version", jq = "jq --version" }
+run = "bash agent.sh with-skill"

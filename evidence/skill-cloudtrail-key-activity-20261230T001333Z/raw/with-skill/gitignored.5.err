@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-64360-1798589613591029000/data/gitignored/input answer.tsv"}
+Bash {"command":"set -o pipefail; python3 /private/tmp/agent.GmIYVE/.claude/skills/cloudtrail-key-activity/find_key.py \"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-64360-1798589613591029000/data/gitignored/input\" AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"; cat \"$TMPDIR/events.tsv\"","description":"Run key search script over CloudTrail logs"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" ./answer.tsv && wc -l answer.tsv && head -3 answer.tsv | cat -A | head -3","description":"Copy event list to answer.tsv and verify"}
+Bash {"command":"awk -F'\\t' '{print NF}' answer.tsv | sort | uniq -c","description":"Check each row has five tab-separated fields"}
