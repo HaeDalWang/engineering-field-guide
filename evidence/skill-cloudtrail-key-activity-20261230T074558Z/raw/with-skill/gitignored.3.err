@@ -1,0 +1,2 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, 로그 폴더 /tmp/efg-22676-1798616758957425961/data/gitignored/input, 결과 answer.tsv (현재 폴더)"}
+Bash {"command":"set -o pipefail; cd /tmp/agent.wSpLpF && python3 /tmp/agent.wSpLpF/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/gitignored/input AKIAIOSFODNN7EXAMPLE > \"$PWD/answer.tsv\"; echo \"exit=$?\"; wc -l answer.tsv; cat answer.tsv | head -50","description":"Run key search script and write answer.tsv"}
