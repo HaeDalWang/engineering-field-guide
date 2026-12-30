@@ -61,7 +61,7 @@ efg run terraform-plan-destroys
 ```
 
 - `efg check`: `evidence/`에 저장된 출력을 정답과 다시 비교하고, 글에 적힌 결과가 테스트 기록과 같은지 검사합니다.
-- `efg run <테스트 이름>`: 테스트를 실행하고 결과를 `evidence/`에 새 폴더로 저장합니다. 테스트 이름은 `evals/` 아래의 폴더 이름입니다.
+- `efg run <테스트 이름>`: 테스트를 실행하고 결과를 `evidence/`에 새 폴더로 저장합니다. 테스트 이름은 `evals/` 아래의 폴더 이름입니다. 새 기록이 생기면 글에 적힌 결과와 달라지므로, `efg check --fix`로 글의 결과를 다시 채웁니다.
 
 CloudTrail 테스트에는 `python3`이 필요하고 `rg`와 `duckdb`도 쓰입니다. `rg`나 `duckdb`가 없으면 그 도구를 쓰는 방법만 건너뜁니다. AI 에이전트 테스트는 로그인된 Claude Code가 필요하고, 에이전트를 30번 실행하므로 그만큼 사용량을 씁니다.
 
