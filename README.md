@@ -23,6 +23,7 @@ rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | s
 
 - [유출된 액세스 키로 한 일을 CloudTrail 로그에서 전부 찾기](guide/recipes/cloudtrail-key-activity.md)
 - [Terraform plan에서 삭제될 리소스 전부 찾기](guide/recipes/terraform-plan-destroys.md)
+- [상태는 Running인데 준비가 안 된 Pod 전부 찾기](guide/recipes/pods-not-ready.md)
 - [AI 에이전트 스킬: CloudTrail 로그에서 액세스 키 추적하기](guide/skills/cloudtrail-key-activity.md)
 
 ## 어떻게 테스트하나
