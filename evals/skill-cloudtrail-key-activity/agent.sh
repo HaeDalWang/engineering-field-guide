@@ -13,10 +13,10 @@ if [ "$1" = with-skill ]; then
 fi
 prompt=$(sed -e "s|{INPUT}|$INPUT|" -e "s|{KEY}|$KEY|" prompt.md)
 # 홈 폴더와 efg의 작업 폴더(정답을 만드는 스크립트와 다른 실행의 답이 있다)는 못 읽는다.
-# 로그 폴더는 읽기만 하고, 네트워크는 못 쓴다.
+# 로그 폴더는 읽기만 하고, 네트워크는 못 쓴다. enableWeakerNestedSandbox가 없으면 Linux 컨테이너 안에서 샌드박스가 뜨지 않는다.
 settings=$(jq -n --arg work "${INPUT%/data/*}" --arg input "$INPUT" '{
   permissions: {allow: ["Read(/\($input)/**)"]},
-  sandbox: {enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+  sandbox: {enabled: true, enableWeakerNestedSandbox: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
     filesystem: {denyRead: ["~/", $work], allowRead: [$input], denyWrite: [$input]}}}')
 
 cd "$work"

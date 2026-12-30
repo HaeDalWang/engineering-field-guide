@@ -31,7 +31,7 @@ trials = 5
 jobs = 6
 timeout_seconds = 300
 min_pass_rate = 0.8
-pass_env = ["HOME", "USER"]
+pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
 
 [env]
 KEY = "AKIAIOSFODNN7EXAMPLE"
