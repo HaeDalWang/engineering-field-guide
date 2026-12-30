@@ -11,6 +11,17 @@
 ## 근거
 
 <!-- efg eval=skill-cloudtrail-key-activity candidate=with-skill -->
+**검증 등급 L3: 비교 평가됨**
+
+**macOS 27.2.1 · Apple M5** · 2026-12-30 · [실험 기록](../../evidence/skill-cloudtrail-key-activity-20261230T001333Z/report.md)
+
+- 정답률: `without-skill` 15번 중 15번, `with-skill` 15번 중 15번. 차이를 확인하지 못했다.
+- 모든 방법이 맞게 답한 실행만 짝지어 비교했다(모든 상황을 합침)
+  - 시간: 가장 빠른 방법은 `with-skill`(11.09초), 다음은 `without-skill`(37.40초). 15판을 모두 이겼다.
+  - `input_tokens`: 값이 가장 낮은 방법은 `with-skill`(71,025), 다음은 `without-skill`(329,195). 15판을 모두 이겼다.
+  - `output_tokens`: 값이 가장 낮은 방법은 `with-skill`(1,915), 다음은 `without-skill`(7,777). 15판을 모두 이겼다.
+
+맞게 답한 방법: `without-skill`, `with-skill`
 <!-- /efg -->
 
 ## 알려진 한계

@@ -46,6 +46,21 @@ jq -r '(.resource_changes // [])[] | select(.change.actions | index("delete")) |
 ## 근거
 
 <!-- efg eval=terraform-plan-destroys -->
+**검증 등급 L2: 문제 해결 확인**
+
+**Debian GNU/Linux 13 · aarch64 · 컨테이너** · 2026-12-30 · [실험 기록](../../evidence/terraform-plan-destroys-20261230T000936Z/report.md)
+
+**macOS 27.2.1 · Apple M5** · 2026-12-30 · [실험 기록](../../evidence/terraform-plan-destroys-20261230T000133Z/report.md)
+
+맞게 답한 방법: `contains-delete`
+
+틀린 방법:
+
+- `text-grep`
+  - 삭제와 교체, 모듈 제거가 섞인 plan → 5건 중 2건을 빠뜨리고도 정상 종료했다.
+  - 저장하다 끊긴 plan → 실패로 끝나야 하는데 정상 종료했다.
+- `only-delete`
+  - 삭제와 교체, 모듈 제거가 섞인 plan → 5건 중 2건을 빠뜨리고도 정상 종료했다.
 <!-- /efg -->
 
 ## 알려진 한계
