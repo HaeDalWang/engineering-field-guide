@@ -51,7 +51,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     let destination = root.join("evidence").join(&experiment_id);
     if destination.exists() {
         return Err(format!(
-            "{experiment_id} 기록이 이미 있습니다. 덮어쓰지 않습니다. 1초 뒤에 다시 실행하세요."
+            "{experiment_id} 기록이 이미 있습니다. 이름에 초 단위 시각이 들어가므로 1초 뒤에 다시 실행하세요."
         ));
     }
     exec::catch_signals();
@@ -219,18 +219,21 @@ impl Session {
         let declared = self.definition.dataset.sha256.to_lowercase();
         if actual != declared {
             return Err(format!(
-                "테스트 데이터의 해시가 eval.toml과 다릅니다.\n  eval.toml에 적힌 값: {declared}\n  지금 만든 데이터:    {actual}"
+                "테스트 데이터의 해시가 eval.toml과 다릅니다.\n  eval.toml에 적힌 값: {declared}\n  지금 만든 데이터:    {actual}\n일부러 바꿨으면 eval.toml의 dataset.sha256을 새 값으로 고치세요."
             ));
         }
         for case in &self.definition.cases {
             let dir = data.join(&case.id);
             if !dir.join("input").is_dir() {
-                return Err(format!("테스트 데이터에 {}/input/ 폴더가 없습니다.", case.id));
+                return Err(format!(
+                    "테스트 데이터에 {}/input/ 폴더가 없습니다. 데이터를 만드는 명령(dataset.generate)을 확인하세요.",
+                    case.id
+                ));
             }
             if case.expect == Expect::Match {
                 let path = dir.join("expected.txt");
                 let answer = fs::read(&path).map_err(|_| {
-                    format!("테스트 데이터에 {}/expected.txt 파일이 없습니다.", case.id)
+                    format!("테스트 데이터에 {}/expected.txt 파일이 없습니다. 데이터를 만드는 명령(dataset.generate)을 확인하세요.", case.id)
                 })?;
                 self.expected.insert(case.id.clone(), answer);
             }
@@ -401,7 +404,7 @@ impl Session {
         let before = self.inputs.iter().find(|i| i.case == case).map(|i| i.input_sha256.as_str());
         if files::tree_hash(&self.input(case)).ok().as_deref() != before {
             return Err(format!(
-                "{who}이(가) 케이스 `{case}`의 입력 파일을 바꿨습니다. 다른 방법이 같은 입력으로 실행될 수 없어서 테스트를 멈춥니다."
+                "{who}이(가) 케이스 `{case}`의 입력 파일을 바꿨습니다. 다른 방법도 같은 입력을 써야 하므로 테스트를 멈춥니다. 입력 파일을 바꾸지 않게 명령을 고치세요."
             ));
         }
         Ok(())

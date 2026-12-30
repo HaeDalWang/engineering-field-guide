@@ -30,6 +30,11 @@ pub fn check(root: &Path, fix: bool) -> Result<bool, String> {
         println!("문제 없음");
     } else {
         problems.0.iter().for_each(|p| println!("{p}"));
+        if !sound {
+            println!(
+                "evidence/의 파일은 고칠 수 없습니다. 실수로 바꿨다면 git restore evidence/ 로 되돌리세요."
+            );
+        }
         println!("문제 {}개", problems.0.len());
     }
     Ok(problems.0.is_empty())
@@ -274,12 +279,12 @@ fn check_history(root: &Path, problems: &mut Problems) {
     let status =
         git(&["status", "--porcelain", "--no-renames", "--untracked-files=all", "--", "evidence"]);
     let (Some(log), Some(status)) = (log, status) else {
-        println!("git 기록은 확인하지 못했습니다.");
+        println!("git 저장소가 아니거나 git을 실행할 수 없어서, 커밋 기록은 확인하지 못했습니다.");
         return;
     };
     if git(&["rev-parse", "--is-shallow-repository"]).is_some_and(|s| s.trim() == "true") {
         println!(
-            "일부 기록만 받은 저장소(shallow clone)라서 git 기록을 전부 확인하지는 못했습니다."
+            "일부 기록만 받은 저장소(shallow clone)라서 git 기록을 전부 확인하지는 못했습니다. git fetch --unshallow를 실행하면 전부 확인합니다."
         );
     }
     for path in

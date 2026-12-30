@@ -26,7 +26,7 @@ fn main() -> ExitCode {
         return fail(USAGE);
     }
     let Some(root) = find_root() else {
-        return fail("evals/ 폴더를 찾지 못했습니다. 가이드 저장소 안에서 실행하세요.");
+        return fail("evals/ 폴더를 찾지 못했습니다. 저장소 폴더 안에서 실행하세요.");
     };
     let outcome = match args[..] {
         ["run", id] => run::run(&root, id).map(|()| ExitCode::SUCCESS),

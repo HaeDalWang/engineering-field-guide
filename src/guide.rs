@@ -81,7 +81,10 @@ fn parse(text: &str) -> Page {
                 && !trimmed.is_empty()
                 && (line.starts_with("    ") || line.starts_with('\t'))
             {
-                page.misplaced.push((number, "코드는 ``` 블록으로 적어야 합니다"));
+                page.misplaced.push((
+                    number,
+                    "들여쓰기로 만든 코드 블록은 쓸 수 없습니다. ```로 감싸야 합니다",
+                ));
             }
             page.prose.push((number, line.to_string()));
         }
@@ -166,11 +169,15 @@ fn grade(
 
     let mut missing = Vec::new();
     let level = if !sound {
-        missing.push("테스트 기록에 문제가 있어서 검증 단계를 계산하지 않았습니다".into());
+        missing.push("테스트 기록에 문제가 있어서 검증 단계를 계산하지 않았습니다. 아래 문제를 먼저 해결하세요".into());
         0
     } else if mine.is_empty() {
         missing.push(match candidate {
-            _ if counted.is_empty() => "L1: 지금 테스트 정의로 실행한 기록이 없습니다".into(),
+            _ if counted.is_empty() => {
+                format!(
+                    "L1: 지금 테스트 정의로 실행한 기록이 없습니다. efg run {eval}을 실행하세요"
+                )
+            }
             Some(id) => format!("L1: {id} 방법이 모든 기록에서 통과해야 합니다"),
             None => "L1: 모든 기록에서 통과한 방법이 있어야 합니다".into(),
         });
@@ -194,7 +201,7 @@ fn grade(
             }
             let pool = if committed.is_empty() { counted.iter().collect() } else { committed };
             if !pool.iter().any(|e| stats::measured(&definition, e, &passing, &mine)) {
-                missing.push("L3: 다른 방법과 10번 이상 실행해 비교한 기록이 있어야 합니다".into());
+                missing.push("L3: 다른 방법과 10번 이상 실행해 비교한 기록이 있어야 합니다 (eval.toml의 rounds가 10 이상이거나, 케이스 수 × trials가 10 이상)".into());
             }
             if missing.is_empty() { 3 } else { 2 }
         }
@@ -380,7 +387,7 @@ fn check_content(
             problems.add(
                 name,
                 number + 1,
-                format!("\"{word}\": 검증 단계, 비교, 추천은 본문에 직접 쓸 수 없습니다. efg가 채우는 테스트 결과에만 나옵니다"),
+                format!("\"{word}\": 검증 단계, 비교, 추천은 본문에 쓸 수 없습니다. 이 표현을 지우세요. efg가 채우는 테스트 결과에만 나옵니다"),
             );
         }
     }
@@ -426,7 +433,7 @@ fn check_content(
         let failed =
             candidates.iter().find(|c| grade.failed.contains(&c.id) && contains(&c.run, &code));
         match failed {
-            Some(c) => problems.add(name, number + 1, format!("테스트에서 실패한 명령입니다 (방법 `{}`)", c.id)),
+            Some(c) => problems.add(name, number + 1, format!("코드 블록에 테스트에서 실패한 명령이 들어 있습니다 (방법 `{}`)", c.id)),
             None => problems.add(name, number + 1, "테스트하지 않은 코드 블록입니다. 통과한 명령, evals/의 파일, 테스트에서 나온 출력과 줄 단위로 같아야 합니다"),
         }
     }

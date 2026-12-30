@@ -437,6 +437,7 @@ fn check_finds_an_edited_raw_file() {
     repo.write(&format!("{e}/SHA256SUMS"), &sums);
     repo.write(&format!("{e}/raw/good/a.1.out"), "other\n");
     repo.check_fails("파일이 바뀌었습니다");
+    repo.check_fails("git restore evidence/");
 }
 
 #[test]
@@ -558,6 +559,8 @@ fn stale_block_is_reported_then_fixed() {
     repo.run();
     repo.page("<!-- efg eval=t -->", "");
     repo.check_fails("글의 테스트 결과가 테스트 기록과 다릅니다");
+    // 글에만 문제가 있으면 evidence/를 되돌리라고 하지 않는다.
+    assert!(!repo.efg(&["check"]).1.contains("git restore evidence/"));
     assert_eq!(repo.efg(&["check", "--fix"]).0, 0);
     assert_eq!(repo.efg(&["check"]).0, 0);
 }
@@ -585,7 +588,11 @@ fn code_blocks_and_claims_must_come_from_evidence() {
     }
     for indented in ["\n    rm -rf x\n", "## 제목\n\trm -rf x\n"] {
         let (code, text) = page(indented);
-        assert!(code == 1 && text.contains("``` 블록으로 적어야 합니다"), "{indented}: {text}");
+        assert!(
+            code == 1
+                && text.contains("들여쓰기로 만든 코드 블록은 쓸 수 없습니다. ```로 감싸야 합니다"),
+            "{indented}: {text}"
+        );
     }
     let (_, text) = page("```\n    ```\nrm -rf x\n```\n");
     assert!(text.contains("테스트하지 않은 코드 블록"), "{text}");
@@ -593,7 +600,10 @@ fn code_blocks_and_claims_must_come_from_evidence() {
     let (_, text) = page("` 이것이 가장 빠르다\n");
     assert!(text.contains("\"빠르\""), "{text}");
     let (_, text) = page("```bash\necho no\n```\n");
-    assert!(text.contains("테스트에서 실패한 명령입니다 (방법 `bad`)"), "{text}");
+    assert!(
+        text.contains("코드 블록에 테스트에서 실패한 명령이 들어 있습니다 (방법 `bad`)"),
+        "{text}"
+    );
     let (_, text) = page("이 방법이 가장 빠르다.\nThis is the Best way.\n");
     assert!(text.contains("\"빠르\"") && text.contains("\"best\""), "{text}");
 }
