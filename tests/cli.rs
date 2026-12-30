@@ -676,7 +676,12 @@ fn accuracy_line_shows_counts_and_whether_they_differ() {
     );
     assert!(
         report.contains("## 문제\n\nd\n\n- 통과: s\n- 실패: f\n")
-            && report.contains("## 측정한 값\n\n- 정답률: w\n"),
+            && report.contains("## 무엇을 왜 측정했나\n\n- 정답률: w\n"),
+        "{report}"
+    );
+    // 정답률만 재면 중앙값과 부호 검정 이야기를 하지 않는다.
+    assert!(
+        report.contains("### 측정 결과\n\n정답은 전체 실행 중 정답이 나온 횟수입니다.\n\n"),
         "{report}"
     );
     repo.write("state/n", "0");
@@ -769,7 +774,7 @@ fn the_whole_block_reads_as_written() {
 
 ### 측정 결과
 
-모든 방법이 정답을 맞힌 실행끼리만 비교했고, 표의 숫자는 중앙값입니다. 굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01). 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
+표의 숫자는 모든 방법이 정답을 맞힌 실행끼리만 비교한 중앙값입니다. 굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01). 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
 
 PLACE
 
@@ -789,6 +794,77 @@ PLACE
         .replace("PLACE", &place);
     let page = repo.read("guide/page.md");
     assert_eq!(page, format!("# 글\n\n{expected}\n\n"));
+}
+
+#[test]
+fn a_failed_method_is_never_the_winner() {
+    let repo = Repo::new();
+    let say =
+        |tokens: u32| format!("cat \"$INPUT/f\"; echo '{{\"tokens\": {tokens}}}' >\"$METRICS\"");
+    let bad = format!("{}; if [ \"$(cat \"$INPUT/f\")\" = two ]; then echo more; fi", say(100));
+    repo.define(&Eval {
+        trials: 10,
+        metrics: &["tokens"],
+        cases: vec![("a", "match", false, "one", "one\n"), ("b", "match", false, "two", "two\n")],
+        candidates: vec![("good", leak(say(200))), ("bad", leak(bad))],
+        ..Eval::default()
+    });
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(
+        report.contains("| `good` | 200 |\n| `bad` (실패) | 100 |\n")
+            && report.contains("- `tokens`: 실패한 방법이 가장 앞서서 1위를 표시하지 않았습니다.")
+            && !report.contains("1위: "),
+        "{report}"
+    );
+}
+
+#[test]
+fn a_failed_method_stays_in_the_table_when_answers_are_counted() {
+    let repo = Repo::new();
+    repo.define(&Eval {
+        metrics: &["pass_rate", "wall"],
+        ..timed(1, vec![("good", "cat \"$INPUT/f\""), ("bad", "echo no")])
+    });
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(report.contains("| `bad` (실패) | 1번 중 0번 | - |\n"), "{report}");
+    assert!(
+        report.contains("정답은 전체 실행 중 정답이 나온 횟수입니다. 통과한 방법만 케이스마다 1번씩 번갈아 실행했고, 나머지 숫자는 중앙값입니다."),
+        "{report}"
+    );
+}
+
+#[test]
+fn case_short_names_must_differ() {
+    let repo = Repo::new();
+    repo.define(&Eval {
+        cases: vec![("a", "match", false, "x", "x\n"), ("b", "match", false, "y", "y\n")],
+        ..Eval::default()
+    });
+    let text = repo.read("evals/t/eval.toml");
+    let text =
+        text.replace("\"케이스 a\"", "\"로그 (gzip)\"").replace("\"케이스 b\"", "\"로그 (json)\"");
+    repo.write("evals/t/eval.toml", &text);
+    let (code, text) = repo.efg(&["run", "t"]);
+    assert_eq!(code, 2, "{text}");
+    assert!(
+        text.contains("cases[1].about: 괄호 앞 이름이 다른 케이스와 같습니다: \"로그\""),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_bar_does_not_split_a_table_cell() {
+    let repo = Repo::new();
+    let run = "cat \"$INPUT/f\"; echo '{\"model\": \"x|y\"}' >\"$METRICS\"";
+    repo.define(&with(vec![("good", run)]));
+    let text = repo.read("evals/t/eval.toml");
+    repo.write("evals/t/eval.toml", &text.replace("\"케이스 a\"", "\"a | b\""));
+    let report = repo.read(&format!("{}/report.md", repo.run()));
+    assert!(
+        report.contains("| a \\| b | 3번 중 3번 |\n")
+            && report.contains("| `good` | \"x\\|y\" |\n"),
+        "{report}"
+    );
 }
 
 #[test]
