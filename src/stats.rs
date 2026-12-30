@@ -1,4 +1,4 @@
-//! 실험 한 건 안에서의 비교. 결과는 저장하지 않고 매번 계산한다.
+//! 테스트 기록 한 건 안에서의 비교. 결과는 저장하지 않고 매번 계산한다.
 
 use crate::def::Definition;
 use crate::record::{CandidateRecord, Experiment, Round, Status, Trial};
@@ -12,13 +12,13 @@ pub const TIMED_METRICS: [&str; 3] = ["wall", "cpu", "peak_memory"];
 pub enum Verdict {
     Nobody,
     Single,
-    /// wins/samples는 가장 적게 이긴 상대와의 짝 수다.
+    /// 가장 아슬아슬하게 이긴 상대와 비교했을 때, 이긴 횟수(wins)와 비교한 횟수(samples).
     Winner {
         id: String,
         wins: usize,
         samples: usize,
     },
-    /// pass_rate에서 다른 모두보다 정답률이 높은 후보
+    /// pass_rate에서 다른 모두보다 정답률이 높은 방법
     Higher(String),
     TooFew,
     TooShort,
@@ -34,10 +34,10 @@ impl Verdict {
     }
 }
 
-/// (케이스, 판 또는 시행 번호) → 값. 같은 열쇠끼리 짝이다.
+/// (케이스, 시간 측정 회차 또는 실행 번호) → 값. 같은 키끼리 비교한다.
 pub type Samples = BTreeMap<(String, u32), f64>;
 
-/// 낮을수록 좋은 항목. 시간을 재는 판이 없으면 후보가 보고한 값도 견준다.
+/// 낮을수록 좋은 항목. 시간 측정 회차가 없으면 방법이 보고한 값도 비교한다.
 pub fn paired_metrics(definition: &Definition) -> Vec<&str> {
     let wanted = |n: &&str| match definition.protocol.rounds {
         0 => !["correct", "pass_rate"].contains(n),
@@ -54,7 +54,7 @@ pub fn metric_value(metric: &str, wall_ms: f64, cpu_ms: f64, peak_memory_bytes: 
     }
 }
 
-/// 본 판(1판부터)의 값. 0판은 몸풀기라 쓰지 않는다.
+/// 시간 측정 회차(1회차부터)의 값. 0회차는 예열이라 쓰지 않는다.
 pub fn rounds(candidate: &CandidateRecord, case: &str, metric: &str) -> Samples {
     let value = |r: &Round| metric_value(metric, r.wall_ms, r.cpu_ms, r.peak_memory_bytes);
     candidate
@@ -65,7 +65,7 @@ pub fn rounds(candidate: &CandidateRecord, case: &str, metric: &str) -> Samples 
         .collect()
 }
 
-/// 맞게 답한 시행의 값. case가 없으면 모든 케이스를 합친다.
+/// 맞게 답한 실행의 값. case가 없으면 모든 케이스를 합친다.
 pub fn correct_trials(candidate: &CandidateRecord, case: Option<&str>, metric: &str) -> Samples {
     let value = |t: &Trial| {
         if TIMED_METRICS.contains(&metric) {
@@ -91,7 +91,7 @@ fn too_short(metric: &str, value: f64) -> bool {
     (metric == "wall" || metric == "cpu") && value < MIN_TIME_MS
 }
 
-/// n개의 짝에서 w번 이긴 것의 양측 부호 검정. 비긴 것은 진 것으로 센다.
+/// n개의 쌍에서 w번 이긴 것의 양측 부호 검정. 비긴 것은 진 것으로 센다.
 pub fn sign_p(n: usize, w: usize) -> f64 {
     let (mut term, mut sum) = (0.5f64.powi(n as i32), 0.0);
     for i in 0..=n - w {
@@ -101,8 +101,8 @@ pub fn sign_p(n: usize, w: usize) -> f64 {
     (2.0 * sum).min(1.0)
 }
 
-/// 표의 중앙값, 1위, 전적, L3 판정이 모두 쓰는 값. 남은 후보 모두에게 값이 있는 (케이스, 번호)만 남긴다.
-/// case가 있으면 그 케이스의 시간 재는 판(통과한 후보만), 없으면 모든 케이스의 맞은 시행이다.
+/// 표의 중앙값, 1위, 전적, L3 판정이 모두 쓰는 값. 남은 방법 모두에게 값이 있는 (케이스, 번호)만 남긴다.
+/// case가 있으면 그 케이스의 시간 측정 회차(통과한 방법만), 없으면 모든 케이스의 맞은 실행이다.
 fn compared<'a>(
     candidates: &'a [CandidateRecord],
     floor: f64,
@@ -125,13 +125,13 @@ fn compared<'a>(
         .collect();
     let mut keys: Vec<_> = all.first().map_or_else(Vec::new, |f| f.1.keys().collect());
     keys.retain(|key| all.iter().all(|(_, values)| values.contains_key(*key)));
-    // 바닥값 이하의 메모리는 상한일 뿐이라 바닥값으로 올린다. 그런 값끼리는 비긴다.
+    // 측정할 수 있는 최솟값 이하의 메모리는 상한일 뿐이라 그 최솟값으로 올린다. 그런 값끼리는 비긴다.
     all.iter()
         .map(|(id, values)| (*id, keys.iter().map(|&k| values[k].max(floor)).collect()))
         .collect()
 }
 
-/// 메모리가 아니면 바닥값이 없다.
+/// 메모리가 아니면 측정할 수 있는 최솟값이 없다.
 fn floor_of(experiment: &Experiment, metric: &str) -> f64 {
     match metric {
         "peak_memory" => experiment.environment.memory_floor_bytes as f64,
@@ -143,13 +143,13 @@ fn median_of(values: &[f64]) -> f64 {
     median(values.iter().copied())
 }
 
-/// 두 중앙값이 모두 바닥값이면 잰 것이 아니다.
+/// 두 중앙값이 모두 측정할 수 있는 최솟값이면 측정한 것이 아니다.
 fn comparable(metric: &str, floor: f64, a: &[f64], b: &[f64]) -> bool {
     let (x, y) = (median_of(a), median_of(b));
     a.len() >= MIN_SAMPLES && !too_short(metric, x) && !too_short(metric, y) && x.max(y) > floor
 }
 
-/// a가 b를 이기면 (이긴 횟수, 짝 수)
+/// a가 b를 이기면 (이긴 횟수, 쌍 수)
 fn beats(metric: &str, floor: f64, a: &[f64], b: &[f64]) -> Option<(usize, usize)> {
     let (wins, n) = (a.iter().zip(b).filter(|(x, y)| x < y).count(), a.len());
     (comparable(metric, floor, a, b) && wins * 2 > n && sign_p(n, wins) < 0.01).then_some((wins, n))
@@ -175,7 +175,7 @@ fn best_of(metric: &str, floor: f64, mut entries: Vec<(&str, Vec<f64>)>) -> Verd
     if too_short(metric, median_of(&entries[0].1)) { Verdict::TooShort } else { Verdict::Unclear }
 }
 
-/// 시간을 재는 판이 없으면(case 없음) 맞게 답한 시행끼리라 탈락한 후보도 견준다.
+/// 시간 측정 회차가 없으면(case 없음) 맞게 답한 실행끼리라 실패한 방법도 비교한다.
 pub fn compare(
     experiment: &Experiment,
     case: Option<&str>,
@@ -203,7 +203,7 @@ pub fn wins_needed(n: usize) -> usize {
     (n / 2 + 1..n).find(|&w| sign_p(n, w) < 0.01).unwrap_or(n)
 }
 
-/// 모든 케이스를 합친 (통과 수, 시행 수)
+/// 모든 케이스를 합친 (통과 수, 실행 수)
 pub fn pass_counts(candidate: &CandidateRecord) -> (u64, u64) {
     (candidate.trials.iter().filter(|t| t.pass).count() as u64, candidate.trials.len() as u64)
 }
@@ -223,7 +223,7 @@ pub fn pass_rate(experiment: &Experiment, allowed: &BTreeSet<String>) -> Verdict
         })
         .collect();
     let rate = |e: &(&str, (u64, u64), bool)| e.1.0 as f64 / e.1.1.max(1) as f64;
-    // 통과한 후보를 앞에, 그 안에서는 통과율이 높은 순서
+    // 통과한 방법을 앞에, 그 안에서는 통과율이 높은 순서
     entries.sort_by(|a, b| b.2.cmp(&a.2).then(rate(b).total_cmp(&rate(a))));
     match &entries[..] {
         [] | [(_, _, false), ..] => Verdict::Nobody,
@@ -240,7 +240,7 @@ pub fn pass_rate(experiment: &Experiment, allowed: &BTreeSet<String>) -> Verdict
     }
 }
 
-/// page의 후보와 다른 후보 사이에 실제로 잰 비교가 있는가. L3의 조건이다.
+/// page의 방법과 다른 방법 사이에 실제로 측정한 비교가 있는가. L3의 조건이다.
 /// allowed는 문장을 쓸 때와 같은 집합이다.
 pub fn measured(
     definition: &Definition,
@@ -267,7 +267,7 @@ pub fn measured(
         })
 }
 
-/// 2x2 표의 양측 Fisher 정확 검정. a/an 과 b/bn 은 통과 수와 시행 수.
+/// 2x2 표의 양측 Fisher 정확 검정. a/an 과 b/bn 은 통과 수와 실행 수.
 pub fn fisher(a: u64, an: u64, b: u64, bn: u64) -> f64 {
     let ln_factorial = |n: u64| (2..=n).map(|i| (i as f64).ln()).sum::<f64>();
     let ln_choose = |n: u64, k: u64| ln_factorial(n) - ln_factorial(k) - ln_factorial(n - k);
@@ -322,7 +322,7 @@ mod tests {
         };
         assert_eq!(verdict(1000, [2000, 2000]), (None, false));
         assert_eq!(verdict(1000, [5000, 5000]), (Some("a".into()), true));
-        // 바닥값 아래에서 앞선 판은 이긴 판이 아니다.
+        // 측정할 수 있는 최솟값 아래에서 앞선 회차는 이긴 것으로 세지 않는다.
         assert_eq!(verdict(1000, [2000, 5000]), (None, true));
     }
 

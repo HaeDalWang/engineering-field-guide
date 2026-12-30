@@ -1,4 +1,4 @@
-//! 버리는 git 저장소에 작은 평가를 만들고 efg 실행 파일을 부른다.
+//! 버리는 git 저장소에 작은 테스트를 만들고 efg 실행 파일을 부른다.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ impl Default for Eval {
     }
 }
 
-/// 정답을 맞히되, 호출 순번 n에 따라 다르게 움직이는 후보를 만들 때 앞에 붙인다.
+/// 정답을 맞히되, 호출 순번 n에 따라 다르게 움직이는 방법을 만들 때 앞에 붙인다.
 const COUNT: &str =
     "n=$(cat \"$STATE/n\" 2>/dev/null || echo 0); n=$((n+1)); echo $n >\"$STATE/n\"\n";
 
@@ -147,11 +147,11 @@ impl Repo {
         names
     }
 
-    /// 실험이 성공해야 하고, 새 근거 폴더의 경로를 돌려준다.
+    /// 테스트 실행이 성공해야 하고, 새 기록 폴더의 경로를 돌려준다.
     fn run(&self) -> String {
         let before = self.experiments();
         if let Some(last) = before.last() {
-            // id가 초 단위라 같은 초에 두 번 돌릴 수 없다.
+            // id가 초 단위라 같은 초에 두 번 실행할 수 없다.
             std::thread::sleep(std::time::Duration::from_millis(1100));
             assert!(!last.ends_with(".tmp"));
         }
@@ -227,7 +227,7 @@ fn wrong_answer_gets_no_timing() {
     let report = repo.read(&format!("{e}/report.md"));
     let timing = report.split("## 시간: 케이스 a").nth(1).unwrap().split("\n## ").next().unwrap();
     assert!(timing.contains("`good`") && !timing.contains("`bad`"), "{timing}");
-    // 10번보다 적게 잰 시간에는 굵은 숫자를 설명하지 않는다.
+    // 10번보다 적게 측정한 시간에는 굵은 숫자를 설명하지 않는다.
     assert!(
         !report.contains("굵은 숫자")
             && report.contains("- 시간 (케이스 a): 비교할 방법이 하나뿐입니다."),
@@ -256,7 +256,7 @@ fn winner_needs_the_sign_test() {
     let report = repo.read(&format!("{e}/report.md"));
     assert!(report.contains("- 시간 (케이스 a) 1위: `fast` (10번 중 10번 앞섬)"), "{report}");
 
-    // 10판 중 한 판만 져도 1등이 아니다. 호출 1은 시행, 2는 몸풀기다.
+    // 시간 측정 10회차 중 한 회차만 져도 1위가 아니다. 호출 1은 실행, 2는 예열이다.
     let spiky = leak(format!("{COUNT}[ $n -eq 7 ] && sleep 0.6 || sleep 0.05; cat \"$INPUT/f\""));
     repo.define(&timed(10, vec![("spiky", spiky), ("slow", slow)]));
     let e = repo.run();
@@ -375,7 +375,7 @@ fn peak_memory_is_in_bytes() {
 #[test]
 fn expected_answers_are_not_on_disk() {
     let repo = Repo::new();
-    // 작업 폴더 전체(데이터, 정의 복사본, 후보 폴더)를 뒤진다.
+    // 작업 폴더 전체(데이터, 정의 복사본, 방법 폴더)를 뒤진다.
     let look = "find \"$INPUT/../../..\" -name expected.txt | grep -c . || true";
     repo.define(&Eval {
         cases: vec![("a", "match", false, "x", "0\n")],
@@ -491,7 +491,7 @@ fn changed_definition_makes_evidence_stale() {
     assert_eq!(repo.fixed_level(), "L0");
 }
 
-/// 후보 둘을 10번씩 재는 평가. 모든 조건을 갖추면 L3다.
+/// 방법 둘을 10번씩 측정하는 테스트. 모든 조건을 갖추면 L3다.
 fn comparable() -> Eval {
     Eval {
         trials: 3,
@@ -520,7 +520,7 @@ fn level_three_needs_everything() {
     assert_eq!(level_of(comparable(), true), "L3");
     assert_eq!(level_of(comparable(), false), "L2");
     assert_eq!(level_of(Eval { limitations: false, ..comparable() }, true), "L2");
-    // 20ms보다 짧으면 잰 것으로 치지 않는다.
+    // 20ms보다 짧으면 측정한 것으로 치지 않는다.
     let instant = timed(10, vec![("good", "cat \"$INPUT/f\""), ("other", "cat \"$INPUT/f\"")]);
     assert_eq!(level_of(Eval { trials: 3, ..instant }, true), "L2");
 }
@@ -529,7 +529,7 @@ fn level_three_needs_everything() {
 fn level_two_needs_problem_and_three_trials() {
     assert_eq!(level_of(Eval { problem: false, ..Eval::default() }, true), "L1");
     assert_eq!(level_of(Eval { trials: 2, ..Eval::default() }, true), "L1");
-    // 후보가 하나뿐이라 잰 비교가 없다.
+    // 방법이 하나뿐이라 측정한 비교가 없다.
     assert_eq!(level_of(Eval::default(), true), "L2");
 }
 
@@ -685,7 +685,7 @@ fn accuracy_line_shows_counts_and_whether_they_differ() {
             && report.contains("## 무엇을 왜 측정했나\n\n- 정답률: w\n"),
         "{report}"
     );
-    // 정답률만 재면 중앙값과 부호 검정 이야기를 하지 않는다.
+    // 정답률만 측정하면 중앙값과 부호 검정 이야기를 하지 않는다.
     assert!(
         report.contains("### 측정 결과\n\n정답은 전체 실행 중 정답이 나온 횟수입니다.\n\n"),
         "{report}"
@@ -764,7 +764,7 @@ fn the_whole_block_reads_as_written() {
         &text(&result["started_at"])[..10],
     );
     let expected = r#"<!-- efg eval=t -->
-**[검증 단계](../README.md#검증-단계) L3** (최고 L3): 결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스를 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.
+**[검증 단계](../README.md#검증-단계) L3** (최고 L3): 결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.
 
 ### 테스트 케이스
 

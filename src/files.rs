@@ -17,7 +17,7 @@ pub fn list(dir: &Path) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// 근거 폴더용. SHA256SUMS에 적히는 파일들이다. Finder가 만드는 .DS_Store는 뺀다.
+/// 기록 폴더용. SHA256SUMS에 적히는 파일들이다. Finder가 만드는 .DS_Store는 뺀다.
 pub fn list_evidence(dir: &Path) -> Result<Vec<String>, String> {
     let mut found = list(dir)?;
     found.retain(|f| f != "SHA256SUMS" && !f.ends_with(".DS_Store"));

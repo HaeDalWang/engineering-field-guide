@@ -1,4 +1,4 @@
-//! `efg run`: 정의를 복사해 데이터를 만들고, 후보를 돌리고, 근거를 남긴다.
+//! `efg run`: 정의를 복사해 데이터를 만들고, 방법을 실행하고, 테스트 기록을 남긴다.
 
 use crate::def::{self, Candidate, Case, Definition, Expect};
 use crate::exec::{self, Outcome};
@@ -30,11 +30,11 @@ impl Drop for TempDir {
 struct Session {
     definition: Definition,
     work: PathBuf,
-    /// 후보의 작업 폴더에 복사할 정의 파일 (eval.toml, expected.txt 제외)
+    /// 방법마다 새로 만드는 작업 폴더에 복사할 정의 파일 (eval.toml, expected.txt 제외)
     visible: Vec<String>,
     expected: BTreeMap<String, Vec<u8>>,
     inputs: Vec<CaseInput>,
-    /// 만들고 있는 근거 폴더
+    /// 만들고 있는 기록 폴더
     record: PathBuf,
     /// 기록에서 지울 값과 대신 적을 말
     secrets: Vec<(String, String)>,
@@ -71,7 +71,7 @@ pub fn run(root: &Path, id: &str) -> Result<(), String> {
     let (git_commit, committed_before_run) = git_state(root, &source, &links);
     let mut environment = environment(&definition)?;
 
-    // 정답이 든 파일은 작업 폴더에 남기지 않는다. 근거를 쓸 때 메모리에서 되살린다.
+    // 정답이 든 파일은 작업 폴더에 남기지 않는다. 테스트 기록을 쓸 때 메모리에서 되살린다.
     let mut answers = BTreeMap::new();
     for file in all.iter().filter(|f| is_answer(f)) {
         answers.insert(
@@ -343,7 +343,7 @@ impl Session {
         Ok(())
     }
 
-    /// 후보를 케이스 하나에 한 번 돌리고 채점한다. run_name은 시행 번호 또는 round<k>.
+    /// 방법을 케이스 하나에 한 번 실행하고 채점한다. run_name은 실행 번호 또는 round<k>.
     fn execute(
         &self,
         candidate: &Candidate,
@@ -352,7 +352,7 @@ impl Session {
     ) -> Result<(Outcome, judge::Verdict, Reported), String> {
         let dir = self.fresh_dir(&self.visible)?;
         let metrics = dir.0.join("metrics.json");
-        // 도는 동안은 작업 폴더에 쓴다. 컨테이너의 마운트한 폴더는 느려서 시간이 달라진다.
+        // 실행되는 동안은 작업 폴더에 쓴다. 컨테이너의 마운트한 폴더는 느려서 시간이 달라진다.
         let out = dir.0.with_extension("out");
         let err = dir.0.with_extension("err");
         let env = self.env(
@@ -374,7 +374,7 @@ impl Session {
         self.redact_file(&out, answer)?;
         self.redact_file(&err, b"")?;
         let verdict = judge::judge(case, answer, &out, outcome.exit_code, outcome.timed_out)?;
-        // 끝난 실행의 출력은 작업 폴더에 남기지 않는다(다음 후보가 읽거나 고친다). 맞은 판의 것은 버린다.
+        // 끝난 실행의 출력은 작업 폴더에 남기지 않는다(다음 방법이 읽거나 고친다). 맞은 시간 측정 회차의 출력은 버린다.
         let keep = !run_name.starts_with("round") || !verdict.pass;
         for (file, stream) in [(&out, "out"), (&err, "err")] {
             if keep {
@@ -601,7 +601,7 @@ fn git_state(root: &Path, source: &Path, links: &[PathBuf]) -> (Option<String>, 
     (commit, committed)
 }
 
-/// 지금까지 실행기가 쓴 최대 메모리. 후보를 다 돌린 뒤에 읽어야 모든 실행의 바닥값을 덮는다.
+/// 지금까지 efg가 쓴 최대 메모리. 방법을 모두 실행한 뒤에 읽어야 모든 실행의 최솟값으로 쓸 수 있다.
 fn runner_peak_memory() -> u64 {
     let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
     let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"));

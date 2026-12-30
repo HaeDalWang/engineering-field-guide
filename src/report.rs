@@ -1,4 +1,4 @@
-//! 사람이 읽는 글: 근거 블록의 요약과 report.md.
+//! 사람이 읽는 글: 테스트 결과 블록의 요약과 report.md.
 
 use crate::def::{Definition, Expect};
 use crate::judge;
@@ -7,7 +7,7 @@ use crate::stats::{self, TIMED_METRICS, Verdict};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-/// 주어진 실험 모두에서 통과한 후보. 쓸 수 있었던 실험이 하나는 있어야 한다.
+/// 주어진 테스트 기록 모두에서 통과한 방법. 쓸 수 있었던 테스트 기록이 하나는 있어야 한다.
 pub fn passing(definition: &Definition, experiments: &[&Experiment]) -> BTreeSet<String> {
     let ids = definition.candidates.iter().map(|c| c.id.clone());
     ids.filter(|id| {
@@ -81,7 +81,7 @@ fn label(metric: &str) -> String {
     }
 }
 
-/// 같은 환경의 실험들에서 (1위, 표 아래에 적을 말). 실험마다 1위가 다르면 아무도 표시하지 않는다.
+/// 같은 환경의 테스트 기록들에서 (1위, 표 아래에 적을 말). 테스트 기록마다 1위가 다르면 아무도 표시하지 않는다.
 /// 실패한 방법이 앞서도 표시하지 않는다. full(report.md)에서는 1위가 있어도 전적을 적는다.
 fn place(
     name: &str,
@@ -192,7 +192,7 @@ fn results(
     for c in &definition.candidates {
         let Some(record) = newest.candidates.iter().find(|r| r.id == c.id) else { continue };
         let passed = allowed.contains(&c.id);
-        // 시간을 잴 때 실패한 방법은 비교할 값이 없다. 정답률은 모두 비교하므로 그때는 남긴다.
+        // 시간을 측정할 때 실패한 방법은 비교할 값이 없다. 정답률은 모두 비교하므로 그때는 남긴다.
         if record.status == Status::Unavailable || (rounds > 0 && !passed && rate.is_none()) {
             continue;
         }
@@ -283,7 +283,7 @@ pub fn summary(
             notes.push("정답은 전체 실행 중 정답이 나온 횟수입니다.".into());
             numbers = "나머지 숫자는";
         }
-        // 정답률만 재면 중앙값도, 부호 검정으로 정한 굵은 숫자도 없다.
+        // 정답률만 측정하면 중앙값도, 부호 검정으로 정한 굵은 숫자도 없다.
         if !metrics.is_empty() {
             notes.push(match rounds {
                 0 => format!("{numbers} 모든 방법이 정답을 맞힌 실행끼리만 비교한 중앙값입니다."),
@@ -291,7 +291,7 @@ pub fn summary(
                     "통과한 방법만 케이스마다 {rounds}번씩 번갈아 실행했고, {numbers} 중앙값입니다."
                 ),
             });
-            // 10번보다 적게 잰 시간은 비교하지 않으므로 굵은 숫자를 설명하지 않는다.
+            // 10번보다 적게 측정한 시간은 비교하지 않으므로 굵은 숫자를 설명하지 않는다.
             match rounds {
                 0 => notes.push("굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01).".into()),
                 10.. => notes.push(format!(
@@ -302,7 +302,7 @@ pub fn summary(
             }
         }
         if metrics.contains(&"peak_memory") {
-            notes.push("메모리는 프로세스 하나가 쓴 최대값입니다.".into());
+            notes.push("메모리는 가장 많이 쓴 프로세스 하나의 값이라서, 프로세스를 여러 개 띄우는 방법은 전체로 보면 이보다 더 씁니다.".into());
         }
     }
     if upper_bound {
@@ -320,7 +320,7 @@ pub fn summary(
 
     let (mut failed, mut unavailable) = (Vec::new(), Vec::new());
     for c in definition.candidates.iter().filter(|c| !allowed.contains(&c.id)) {
-        // 여러 실험의 이유를 모두 모은다. 한 번이라도 틀린 상황은 빠지지 않는다.
+        // 여러 테스트 기록의 이유를 모두 모은다. 한 번이라도 틀린 테스트 케이스는 빠지지 않는다.
         let entry = |status| {
             let mut lines = vec![format!("- `{}`: {}", c.id, c.about)];
             let mut found = false;
@@ -385,7 +385,7 @@ fn correctness(definition: &Definition, experiment: &Experiment, out: &mut Strin
                 }
                 let passed = trials.iter().filter(|t| t.pass).count();
                 let mut cell = format!("{}번 중 {passed}번", trials.len());
-                // 시간 재는 판이 없는 평가(rounds = 0)는 맞게 답한 실행의 값을 정답률 옆에 적는다.
+                // 시간 측정 회차가 없는 테스트(rounds = 0)는 맞게 답한 실행의 값을 정답률 옆에 적는다.
                 if experiment.protocol.rounds == 0 {
                     for metric in stats::paired_metrics(definition) {
                         let values = stats::correct_trials(candidate, Some(&case.id), metric);
@@ -448,7 +448,7 @@ fn timings(definition: &Definition, experiment: &Experiment, out: &mut String) {
     }
 }
 
-/// 후보가 보고한 값. rounds = 0이면 맞게 답한 실행의 것만 쓴다.
+/// 방법이 보고한 값. rounds = 0이면 맞게 답한 실행의 것만 쓴다.
 fn counted(c: &CandidateRecord, correct_only: bool) -> Vec<&BTreeMap<String, serde_json::Value>> {
     let trials = c.trials.iter().filter(|t| !correct_only || t.pass);
     trials.filter_map(|t| t.reported.as_ref()).collect()

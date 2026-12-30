@@ -1,4 +1,4 @@
-//! 명령 하나를 깨끗한 환경에서 돌리고 시간과 메모리를 잰다.
+//! 명령 하나를 깨끗한 환경에서 실행하고 시간과 메모리를 측정한다.
 
 use std::fs::File;
 use std::os::unix::process::CommandExt;
@@ -14,7 +14,7 @@ extern "C" fn on_signal(_: libc::c_int) {
     INTERRUPTED.store(true, Ordering::SeqCst);
 }
 
-// 신호에 바로 죽으면 작업 폴더가 남고 후보 프로세스가 계속 돈다.
+// 신호에 바로 죽으면 작업 폴더가 남고, 실행하던 명령도 계속 실행된다.
 pub fn catch_signals() {
     let handler = on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t;
     for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
@@ -79,7 +79,7 @@ pub fn run(
         }
     });
 
-    // 먼저 거두지 않고 끝나기만 기다린다. 감시자가 끝나기 전에 거두면 재사용된 pid를 죽일 수 있다.
+    // 먼저 거두지 않고 끝나기만 기다린다. 시간 제한을 감시하는 스레드가 끝나기 전에 거두면 재사용된 pid를 죽일 수 있다.
     let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
     while unsafe {
         libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT)

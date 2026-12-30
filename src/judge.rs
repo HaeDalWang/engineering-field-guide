@@ -47,7 +47,7 @@ pub fn judge(
     Ok(Verdict { pass, expected: total, missing, extra })
 }
 
-/// 종료 코드가 0인 틀린 답이 정답과 어떻게 다른지.
+/// exit code가 0인 틀린 답이 정답과 어떻게 다른지.
 fn difference(t: &Trial) -> String {
     let [expected, missing, extra] = [t.expected, t.missing, t.extra].map(|n| number(n as f64));
     match (t.missing, t.extra) {
@@ -76,7 +76,7 @@ fn describe(case: &Case, exit_code: i32, timed_out: bool, counts: Option<&Trial>
     format!("{}: {what}", case.short())
 }
 
-/// 저장된 시행과 판에서 후보의 상태와 이유를 계산한다. 사용할 수 없는 후보는 부르지 않는다.
+/// 저장된 실행과 시간 측정 회차에서 방법의 상태와 이유를 계산한다. 사용할 수 없는 방법은 부르지 않는다.
 pub fn status(definition: &Definition, candidate: &CandidateRecord) -> (Status, Vec<String>) {
     let protocol = &definition.protocol;
     let mut reasons = Vec::new();

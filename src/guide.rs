@@ -1,4 +1,4 @@
-//! guide/ 의 글이 근거와 맞는지 본다.
+//! guide/ 의 글이 테스트 기록과 맞는지 본다.
 
 use crate::check::Problems;
 use crate::def::{self, Definition};
@@ -13,8 +13,8 @@ use std::path::Path;
 const LEVELS: [&str; 4] = [
     "직접 실행해 보지 않고 문서만 보고 정리했습니다.",
     "직접 실행해 보니 정답이 나왔습니다.",
-    "통과 기준을 정해 놓고 케이스마다 3번 이상 실행해 모두 통과했습니다.",
-    "결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스를 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.",
+    "통과 기준을 정해 놓고 케이스마다 3번 이상 실행했고, 모든 케이스가 통과했습니다.",
+    "결과를 보기 전에 통과 기준을 커밋했고, 모든 케이스가 통과했으며, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다.",
 ];
 // 쉼표나 공백으로 나눈 목록
 const RECIPE_HEADINGS: &str =
@@ -31,7 +31,7 @@ struct Page {
     closes: Vec<usize>,
     /// (여는 줄 번호, 내용)
     fences: Vec<(usize, Vec<String>)>,
-    /// 근거 블록, 코드 블록 밖의 줄
+    /// 테스트 결과 블록, 코드 블록 밖의 줄
     prose: Vec<(usize, String)>,
     /// 코드를 적은 모양이 틀린 줄
     misplaced: Vec<(usize, &'static str)>,
@@ -134,9 +134,9 @@ struct Grade {
     block: String,
     definition: Option<Definition>,
     passing: BTreeSet<String>,
-    /// 어느 실험에서든 틀린 적이 있는 후보
+    /// 어느 테스트 기록에서든 틀린 적이 있는 방법
     failed: BTreeSet<String>,
-    /// 코드 블록이 있을 수 있는 곳: 정의 파일과 통과한 후보의 원본 출력
+    /// 코드 블록이 있을 수 있는 곳: 정의 파일과 통과한 방법의 원본 출력
     sources: Vec<String>,
 }
 
@@ -228,7 +228,7 @@ fn grade(
     for e in &counted {
         let raw = root.join("evidence").join(&e.experiment_id).join("raw");
         if raw.is_dir() {
-            // 틀린 후보의 출력은 싣는 근거가 되지 않는다.
+            // 틀린 방법의 출력은 글에 싣는 근거가 되지 않는다.
             let passed = |f: &&String| f.split('/').next().is_some_and(|id| passing.contains(id));
             for file in files::list(&raw)?.iter().filter(passed) {
                 sources.push(read(&raw.join(file))?);

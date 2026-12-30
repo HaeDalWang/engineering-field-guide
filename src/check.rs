@@ -1,4 +1,4 @@
-//! `efg check`: 근거를 다시 채점하고 글과 맞춘다.
+//! `efg check`: 테스트 기록을 다시 채점하고 글과 맞춘다.
 
 use crate::def::{self, Definition};
 use crate::files;
@@ -23,7 +23,7 @@ pub fn check(root: &Path, fix: bool) -> Result<bool, String> {
     let mut problems = Problems(Vec::new());
     let evidence = load_evidence(root, &mut problems)?;
     check_history(root, &mut problems);
-    // 근거를 믿을 수 없으면 등급을 주지도, 글을 새로 쓰지도 않는다.
+    // 테스트 기록을 믿을 수 없으면 검증 단계를 매기지도, 글을 새로 쓰지도 않는다.
     let sound = problems.0.is_empty();
     guide::check(root, &evidence, sound, fix, &mut problems)?;
     if problems.0.is_empty() {
@@ -77,7 +77,7 @@ fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| files::text_error(path, e))
 }
 
-/// 실험 폴더 하나. 읽을 수 없으면 Err, 읽었지만 맞지 않으면 문제 목록.
+/// 테스트 기록 폴더 하나. 읽을 수 없으면 Err, 읽었지만 맞지 않으면 문제 목록.
 fn verify(dir: &Path, name: &str) -> Result<(Experiment, Vec<String>), String> {
     let mut found = Vec::new();
     let present = files::list_evidence(dir)?;
@@ -154,7 +154,7 @@ fn rejudge(
             }
             continue;
         }
-        // 시행을 하나 빼면 통과처럼 보인다. 케이스마다 정해진 횟수가 다 있어야 한다.
+        // 실행을 하나 빼면 통과처럼 보인다. 케이스마다 정해진 횟수가 다 있어야 한다.
         let mut wanted: BTreeSet<(&str, u32)> = definition
             .cases
             .iter()
