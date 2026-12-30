@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, folder /tmp/efg-22676-1798616758957425961/data/gitignored/input, output answer.tsv in current folder"}
+Bash {"command":"set -o pipefail; python3 -I /tmp/agent.Xr3MR0/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/gitignored/input AKIAIOSFODNN7EXAMPLE > \"$PWD/answer.tsv\"; echo \"exit=$?\"; wc -l \"$PWD/answer.tsv\"; head -n 5 \"$PWD/answer.tsv\"","description":"Run key search script over CloudTrail logs and write answer.tsv"}
+Bash {"command":"cat \"$PWD/answer.tsv\"; echo ---; awk -F'\\t' '$2==\"sts.amazonaws.com\"' \"$PWD/answer.tsv\"","description":"Show full answer file and list STS events"}
+Bash {"command":"cat \"$PWD/answer.tsv\"; echo ---; grep -P '\\tsts\\.amazonaws\\.com\\t' \"$PWD/answer.tsv\"","description":"Show full answer file and list STS events"}

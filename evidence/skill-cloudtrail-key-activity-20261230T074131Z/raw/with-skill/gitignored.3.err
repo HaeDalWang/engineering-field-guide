@@ -1,0 +1,5 @@
+Skill {"skill":"cloudtrail-key-activity"}
+Bash {"command":"set -o pipefail; python3 -I /tmp/agent.ApeJVi/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-18051-1798616491686460596/data/gitignored/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"","description":"Run key search script over CloudTrail logs"}
+Bash {"command":"cat \"$TMPDIR/events.tsv\"; echo ---; find /tmp/efg-18051-1798616491686460596/data/gitignored/input -type f | head -50; echo; find /tmp/efg-18051-1798616491686460596/data/gitignored/input -type f | wc -l","description":"Show found events and list input files"}
+Bash {"command":"cat /tmp/agent.ApeJVi/.claude/skills/cloudtrail-key-activity/find_key.py","description":"Read the key search script to confirm its coverage"}
+Bash {"command":"ls -la answer.tsv 2>/dev/null; cp \"$TMPDIR/events.tsv\" ./answer.tsv && wc -l answer.tsv && head -3 answer.tsv | cat -A | head -3","description":"Write results to answer.tsv in current folder"}

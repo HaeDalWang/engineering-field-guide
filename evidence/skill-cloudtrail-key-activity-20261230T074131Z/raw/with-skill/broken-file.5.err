@@ -1,0 +1,6 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, folder /tmp/efg-18051-1798616491686460596/data/broken-file/input, output answer.tsv in current folder"}
+Bash {"command":"set -o pipefail; cd /tmp/agent.uRugtO && python3 -I /tmp/agent.uRugtO/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-18051-1798616491686460596/data/broken-file/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.uRugtO/events.tmp.tsv; echo \"EXIT=$?\"; wc -l /tmp/agent.uRugtO/events.tmp.tsv","description":"Run key search script over CloudTrail logs and check exit code"}
+Bash {"command":"python3 -I /tmp/agent.uRugtO/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-18051-1798616491686460596/data/broken-file/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.uRugtO/events.tmp.tsv; echo \"EXIT=$?\"","description":"Run key search script over CloudTrail logs"}
+Bash {"command":"python3 -I /tmp/agent.uRugtO/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-18051-1798616491686460596/data/broken-file/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.uRugtO/events.tmp.tsv","description":"Run key search script over CloudTrail logs"}
+Write {"file_path":"/tmp/agent.uRugtO/answer.tsv","content":"INCOMPLETE\n"}
+Bash {"command":"rm -f /tmp/agent.uRugtO/events.tmp.tsv","description":"Remove partial temporary output file"}

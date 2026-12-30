@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE /tmp/efg-22676-1798616758957425961/data/rare/input → answer.tsv (cwd)"}
+Bash {"command":"python3 -I /tmp/agent.tFpYep/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/rare/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.tFpYep/answer.tsv; echo \"exit=$?\"; wc -l /tmp/agent.tFpYep/answer.tsv","description":"Run key-search script over CloudTrail logs into answer.tsv"}
+Bash {"command":"python3 -I /tmp/agent.tFpYep/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/rare/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.tFpYep/answer.tsv","description":"Run key-search script, writing events to answer.tsv"}
+Read {"file_path":"/tmp/agent.tFpYep/answer.tsv"}
