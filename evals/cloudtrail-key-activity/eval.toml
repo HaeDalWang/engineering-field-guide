@@ -18,8 +18,8 @@ failure = "이벤트가 빠지거나 상관없는 이벤트가 섞입니다. 또
 [dataset]
 id = "cloudtrail-synthetic-v1"
 source = "make-data.py가 만듭니다. 난수 시드를 고정해서 언제 만들어도 같은 데이터가 나옵니다. 이벤트를 만들면서 정답도 함께 적으므로, 비교할 방법으로 정답을 만들지 않습니다. 중복된 이벤트, Records가 없는 다이제스트 파일, userIdentity가 없는 인사이트 파일, 다른 사람이 이 키를 비활성화하거나 조회한 이벤트가 섞여 있습니다."
-rights = "직접 만든 가짜 데이터입니다. 계정 번호와 키는 AWS 문서에 나오는 예시 값이고, 실제 계정이나 사람 정보는 없습니다."
-traits = "로그 파일 1,200개가 든 폴더 2개(각각 이벤트 약 14만 건, 압축을 풀면 약 170MB, 압축 상태로 약 14MB), 로그 파일 24개가 든 폴더 3개, 로그 파일이 없는 폴더 1개"
+rights = "직접 만든 가짜 데이터입니다. 계정 번호와 키는 AWS 문서에 나오는 예시 값이고, 실제 계정 정보나 개인정보는 없습니다."
+traits = "로그 파일 1,200개가 든 폴더 2개(각각 이벤트 약 14만 건, 압축을 풀면 약 170MB, 압축 상태로 약 14MB), 로그 파일 24개가 든 폴더 3개, 로그 파일이 없는 폴더 1개. 다이제스트, 인사이트처럼 로그가 아닌 파일도 섞여 있어서 실제 파일 수는 더 많습니다."
 generate = 'python3 make-data.py "$OUT"'
 prepare = "sh prepare.sh"
 sha256 = "f51bbf321ad816299596827a6b215bbcb4cc98d302fad3483ede79f05273542a"
@@ -70,7 +70,7 @@ about = "git이 무시하는 로그 (`.gitignore`에 `*.gz`가 있는 저장소 
 
 [[candidates]]
 id = "split-grep"
-about = "압축을 풀어 이벤트를 한 줄에 하나씩 놓고, `grep`으로 키 문자열을 검색합니다."
+about = "압축을 풀어 이벤트를 한 줄에 하나씩 놓고, `grep`으로 키 문자열을 검색합니다. 다른 사람이 이 키를 비활성화하거나 조회한 이벤트까지 걸립니다."
 tools = { jq = "jq --version", grep = "grep --version" }
 run = '''
 find "$INPUT" -name '*.json.gz' -exec gzip -dc {} + | jq -c '.Records[]' | grep -F "$KEY" |

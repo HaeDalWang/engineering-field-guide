@@ -175,7 +175,7 @@ fn grade(
         missing.push(match candidate {
             _ if counted.is_empty() => {
                 format!(
-                    "L1: 지금 테스트 정의로 실행한 기록이 없습니다. efg run {eval}을 실행하세요"
+                    "L1: 지금 테스트 정의로 실행한 기록이 없습니다. `efg run {eval}` 명령을 실행하세요"
                 )
             }
             Some(id) => format!("L1: {id} 방법이 모든 기록에서 통과해야 합니다"),

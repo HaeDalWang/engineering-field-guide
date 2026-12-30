@@ -15,8 +15,8 @@ failure = "삭제되는 리소스가 빠집니다. 또는 저장하다 끊긴 pl
 [dataset]
 id = "terraform-plans-v1"
 source = "source/main.tf를 Terraform 1.14.7로 실행해 만든 실제 plan입니다(make-plans.sh). 정답은 main.tf에서 삭제되거나 교체되도록 미리 정해 둔 리소스 5개입니다. Terraform이 plan 끝에 표시한 '5 to destroy'와 개수가 같습니다."
-rights = "직접 만든 데이터입니다. 클라우드 계정, 사람 정보, 파일 경로는 들어 있지 않습니다."
-traits = "plan 4개(리소스 0~10개). 삭제, 두 가지 순서의 교체, for_each 항목 제거, 모듈 제거, state에서만 빼기(removed 블록)가 섞여 있습니다."
+rights = "직접 만든 데이터입니다. 클라우드 계정 정보, 개인정보, 파일 경로는 들어 있지 않습니다."
+traits = "plan 4개(리소스 0~10개). 삭제, 교체(삭제 후 생성, 생성 후 삭제), for_each 항목 제거, 모듈 제거, state에서만 빼기(removed 블록)가 섞여 있습니다."
 generate = 'cp -R data/. "$OUT"'
 sha256 = "960eb9957260d6c429dcbe4176f5c5dfc419ffd1d9b8f4af97767cbce3ef4b5d"
 
