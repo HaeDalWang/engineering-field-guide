@@ -6,8 +6,8 @@
 
 ## 준비
 
-- CloudTrail 로그를 `aws s3 sync` 등으로 폴더째 내려받습니다. 폴더 구조는 그대로 두고, 압축도 풀지 않습니다.
-- `python3`이 필요합니다. 추가 라이브러리는 필요 없습니다.
+- CloudTrail 로그를 `aws s3 sync` 등으로 폴더째 내려받습니다. 하위 폴더까지 모두 읽으므로 받은 그대로 두면 됩니다. 파일을 옮기거나 압축을 풀 필요가 없습니다.
+- `python3`이 필요하고, 추가 라이브러리는 필요 없습니다. 결과를 한 번 더 확인하는 명령에는 `jq`도 필요합니다.
 
 ## 입력
 
@@ -60,6 +60,8 @@ fi
 
 실제 로그에는 비교할 정답이 없습니다. 위의 두 방법을 모두 실행해 결과가 같은지 확인합니다. 두 방법은 구현이 완전히 달라서 같은 버그로 똑같이 틀릴 가능성이 낮습니다.
 
+결과가 다르면 먼저 두 명령의 exit code와 에러 메시지를 확인합니다. 깨진 파일이 있으면 다시 내려받고 둘 다 다시 실행합니다.
+
 ## 이렇게 하면 틀립니다
 
 - **키 문자열로만 검색**: 다른 사람이 그 키를 비활성화하거나 조회한 이벤트까지 나옵니다. `userIdentity.accessKeyId`가 그 키인 이벤트만 골라야 합니다.
@@ -69,7 +71,7 @@ fi
 
 ## 한계
 
-- 이 키로 AssumeRole해서 받은 임시 키의 활동은 나오지 않습니다. 결과에 `AssumeRole`이 있으면, 원본 로그에서 같은 eventID의 이벤트를 찾아 `responseElements.credentials.accessKeyId`를 확인하고, 그 키로 다시 실행해야 합니다. 이 과정은 아직 테스트하지 않았습니다.
+- 이 키로 발급받은 임시 키의 활동은 나오지 않습니다. 결과에 임시 키를 발급받은 이벤트(`AssumeRole`, `AssumeRoot`, `GetSessionToken`, `GetFederationToken`)가 있으면, 원본 로그에서 같은 eventID의 이벤트를 찾아 `responseElements.credentials.accessKeyId`를 확인하고, 그 키로 다시 실행해야 합니다([AWS 문서](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)). 이 과정은 아직 테스트하지 않았습니다.
 - 직접 만든 가짜 로그로 테스트했습니다. 실제 로그는 이벤트가 더 크고 종류도 많습니다.
 
 ## 테스트 결과

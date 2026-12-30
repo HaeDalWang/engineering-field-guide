@@ -53,7 +53,7 @@ why = "에이전트가 스크립트를 새로 짜면 늘어나고, 있는 스크
 
 [[cases]]
 id = "rare"
-about = "키가 드문 로그 (파일 1,200개 중 24개에만 이 키의 이벤트가 있음)"
+about = "키 이벤트가 적은 로그 (파일 1,200개 중 24개에만 이 키의 이벤트가 있음)"
 compare = "lines"
 
 [[cases]]
@@ -63,7 +63,7 @@ compare = "lines"
 
 [[cases]]
 id = "gitignored"
-about = "git이 무시하는 로그 (`.gitignore`에 `*.gz`가 있는 저장소 안에 있음)"
+about = "`.gitignore`에 걸린 로그 (git 저장소 안에 있고, `.gitignore`에 `*.gz`가 있음)"
 compare = "lines"
 
 [[candidates]]

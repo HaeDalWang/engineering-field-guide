@@ -11,11 +11,11 @@ plan이 길면 삭제되는 리소스를 눈으로 찾다가 놓칩니다. 교�
 
 ## 입력
 
-테스트한 명령을 그대로 옮겨서, 파일 경로가 `$INPUT/plan.json`으로 되어 있습니다. `plan.json`이 현재 폴더에 있으면 `export INPUT=.`을 먼저 실행합니다.
+아래 명령은 `INPUT`에 적힌 폴더에서 `plan.json`을 읽습니다. `plan.json`이 현재 폴더에 있으면 `export INPUT=.`을 먼저 실행합니다.
 
 ## 실행 방법
 
-`actions`에 `delete`가 들어 있는 리소스의 주소를 출력합니다. [Terraform 문서](https://developer.hashicorp.com/terraform/internals/json-format#change-representation)도 `delete`만 찾으면 삭제와 교체를 모두 알 수 있게 형식을 정했다고 설명합니다. 첫 줄은 `plan.json`이 깨져 있을 때 에러를 놓치지 않게 하는 셸 설정입니다.
+`actions` 목록에 `delete`가 들어 있는 리소스의 주소를 출력합니다. [Terraform 문서](https://developer.hashicorp.com/terraform/internals/json-format#change-representation)도 이 목록에 `delete`가 들어 있는지만 보면 삭제와 두 가지 교체를 모두 찾을 수 있게 형식을 만들었다고 설명합니다. 첫 줄은 `plan.json`이 깨져 있을 때 에러를 놓치지 않게 하는 셸 설정입니다.
 
 ```bash
 set -o pipefail
@@ -36,7 +36,7 @@ terraform_data.worker["b"]
 
 ## 결과 확인
 
-출력된 줄 수가 `terraform show tfplan` 끝에 나오는 `Plan: … to destroy`의 숫자와 같아야 합니다. 교체되는 리소스도 이 숫자에 들어 있습니다. 다르면 다른 plan으로 만든 `plan.json`이거나 깨진 파일이므로, `plan.json`을 다시 만듭니다.
+출력된 줄 수가 `terraform show tfplan` 끝에 나오는 `Plan: … to destroy`의 숫자와 같아야 합니다. 교체되는 리소스도 이 숫자에 들어 있습니다. 숫자가 다르면 먼저 `plan.json`을 다시 만들어 봅니다. 그래도 다르면 이 명령의 결과를 믿지 말고 `terraform show tfplan`의 출력을 직접 읽습니다.
 
 ## 이렇게 하면 틀립니다
 
