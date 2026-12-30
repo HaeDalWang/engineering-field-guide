@@ -248,11 +248,8 @@ pub fn gate(
         let about = |id: &str| {
             definition.candidates.iter().find(|c| c.id == id).map_or("", |c| c.about.as_str())
         };
-        section += &format!(
-            "\n\n비교한 방법: `{without}`: {}, `{with}`: {}\n\n",
-            about(without),
-            about(with)
-        );
+        section +=
+            &format!("\n\n- `{without}`: {}\n- `{with}`: {}\n\n", about(without), about(with));
         let prefix = "../".repeat(depth);
         section += report::environments(&definition, &counted, &passing, Some(&prefix), &mut false)
             .trim_end();

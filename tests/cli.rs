@@ -1085,12 +1085,15 @@ fn another_eval_is_printed_and_the_same_eval_is_not_repeated() {
     repo.efg(&["check", "--fix"]);
     let same = repo.read("guide/skills/s.md");
     assert_eq!(same.matches("### 측정 결과").count(), 1, "{same}");
-    assert!(same.contains("### AI 에이전트와 비교") && !same.contains("비교한 방법"), "{same}");
+    let compared = |page: &str| {
+        page.split("### AI 에이전트와 비교").nth(1).map(|s| s.contains("- `without-g`: "))
+    };
+    assert_eq!(compared(&same), Some(false), "{same}");
     repo.run();
     skill_page(&repo, "<!-- efg eval=t agent=u -->");
     repo.efg(&["check", "--fix"]);
     let other = repo.read("guide/skills/s.md");
-    assert!(other.contains("비교한 방법: `without-g`") && other.contains("`with-g`"), "{other}");
+    assert_eq!(compared(&other), Some(true), "{other}");
     assert_eq!(other.matches("### 측정 결과").count(), 1, "{other}");
     assert_eq!(other.matches("[테스트 기록]").count(), 2, "{other}");
 }
