@@ -54,7 +54,9 @@ fn reads_plain_logs_and_skips_digests_and_hidden_files() {
     logs.write("in/b/2.json", &log("2"));
     logs.write("in/b/digest.json", r#"{"digestStartTime": "2026-12-01T00:00:00Z"}"#);
     logs.write("in/.gitignore", "*.gz");
+    logs.write("in/.DS_Store", "?");
     logs.write("in/.git/HEAD", "ref");
+    logs.write("in/.git/refs/heads/main", "ref");
     logs.write("in/.hidden/3.json", &log("3"));
     assert_eq!(logs.find(), (0, 3, String::new()));
 }
@@ -72,10 +74,13 @@ fn says_so_when_something_was_not_read() {
     let (code, found, error) = logs.find();
     assert!(code == 1 && found == 1 && error.contains("linked"), "{error}");
 
-    let logs = Logs::new("name");
-    logs.write("in/2.json.zip", "zip");
-    let (code, found, error) = logs.find();
-    assert!(code == 1 && found == 1 && error.contains("2.json.zip"), "{error}");
+    // 받다가 끊긴 rsync는 점으로 시작하는 임시 이름을 남긴다.
+    for name in ["2.json.zip", ".2.json.gz.Ab12Cd", ".logs/2.gz"] {
+        let logs = Logs::new("name");
+        logs.write(&format!("in/{name}"), "?");
+        let (code, found, error) = logs.find();
+        assert!(code == 1 && found == 1 && error.contains(name), "{name}: {error}");
+    }
 }
 
 #[test]

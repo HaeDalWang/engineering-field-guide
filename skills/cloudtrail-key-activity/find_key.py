@@ -12,6 +12,8 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 
 FIELDS = ("eventTime", "eventSource", "eventName", "sourceIPAddress", "eventID")
+# 로그가 아닌 것이 분명해서, 읽지 않아도 알리지 않는 이름
+NOT_LOGS = {".git", ".gitignore", ".DS_Store"}
 
 
 def find(path, key):
@@ -41,7 +43,7 @@ if __name__ == "__main__":
         for path in (os.path.join(base, name) for name in files):
             if path.endswith((".json.gz", ".json")):
                 paths.append(path)
-            elif "/." not in path[len(folder.rstrip("/")):]:  # .git/ 안이나 .DS_Store 같은 숨김 파일은 알리지 않는다
+            elif not NOT_LOGS.intersection(path[len(folder):].split("/")):
                 unread.append(f"{path}: .json.gz나 .json이 아니라서 읽지 않았습니다")
     try:
         run = partial(ProcessPoolExecutor().map, chunksize=32)
