@@ -3,6 +3,20 @@
 명령과 도구를 실제로 돌려 보고, 정답을 낸 것만 싣는 가이드다.
 "빠르다", "이걸 써라" 같은 문장은 사람이 적지 않는다. `efg`가 실험 결과에서 계산해 글에 넣는다.
 
+## 왜 필요한가
+
+AWS 로그에서 유출된 액세스 키가 한 일을 찾는 명령이다.
+
+```bash
+rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | select(.userIdentity.accessKeyId == $key)
+  | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' | sort -u
+```
+
+이 명령은 정답이 30건인 로그에서 0건을 찾고 오류 없이 끝났다([실험 기록](evidence/cloudtrail-key-activity-20261230T000133Z/report.md)).
+로그 폴더가 `*.gz`를 무시하는 git 저장소 안에 있어서 `rg`가 파일을 건너뛴 것이다. 화면만 보면 "이 키는 아무 일도 하지 않았다"로 읽힌다.
+
+그래서 여기서는 정답을 아는 자료로 먼저 채점하고, 맞힌 방법만 시간을 잰다. 틀린 방법과 그 출력도 근거에 남긴다.
+
 ## 글
 
 - [유출된 액세스 키가 한 일을 CloudTrail 로그에서 전부 뽑기](guide/recipes/cloudtrail-key-activity.md)
@@ -51,4 +65,8 @@ docker run --rm -v "$PWD:/guide" efg run terraform-plan-destroys
 - 메모리는 가장 큰 프로세스 하나의 값이다. 여러 프로세스를 쓰는 방법은 합계가 더 크다.
 - 후보 명령을 가둬 두지는 않는다. 에이전트처럼 스스로 돌아다니는 후보는 정답을 만드는 스크립트를 찾아낼 수 있다. [agent.sh](evals/skill-cloudtrail-key-activity/agent.sh)처럼 읽을 수 있는 곳을 막고 돌린다.
 
-결정의 이유는 [docs/HOW-IT-WORKS.html](docs/HOW-IT-WORKS.html)에 있다.
+이렇게 만든 이유는 [docs/HOW-IT-WORKS.html](docs/HOW-IT-WORKS.html)에 있다. 내려받아 브라우저로 연다.
+
+## 라이선스
+
+[MIT](LICENSE)
