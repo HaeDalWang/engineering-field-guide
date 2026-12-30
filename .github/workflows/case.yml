@@ -1,0 +1,43 @@
+name: case
+
+# case/ 브랜치가 올라오면 efg check를 돌리고, 통과한 것만 PR로 엽니다.
+on:
+  push:
+    branches: ["case/**"]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # efg check가 git 기록에서 고치거나 지운 테스트 기록을 찾습니다.
+          persist-credentials: false
+      - run: cargo run --release --locked -- check
+
+  open-pr:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq length)" != 0 ]; then
+            echo "이미 열린 PR이 있습니다."
+            exit 0
+          fi
+          git log -1 --format=%b > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$GITHUB_REF_NAME" \
+            --title "$(git log -1 --format=%s)" --body-file "$RUNNER_TEMP/body.md"
