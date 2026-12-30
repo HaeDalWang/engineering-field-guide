@@ -1,0 +1,2 @@
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-37169-1798614338469064000/data/mixed/input/pods.json"}
+Write {"file_path":"/private/tmp/agent.EeWvra/answer.txt","content":"batch/report-0\nbatch/sync-0\nshop/cart-0\nshop/pay-0\nshop/search-0\nstaging/web-0\n"}

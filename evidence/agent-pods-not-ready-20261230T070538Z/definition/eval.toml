@@ -1,0 +1,71 @@
+title = "이 글을 주면 AI 에이전트가 준비 안 된 Pod을 더 잘 찾는지 비교하기"
+limitations = [
+  "모델 하나(Claude Haiku 5.5)로만 테스트했습니다. 더 큰 모델에서는 차이가 줄 수 있습니다.",
+  "문제 하나를 테스트 케이스 3개로 바꿔서 냈습니다. Pod 목록은 직접 만든 작은 가짜 JSON입니다.",
+  "에이전트 6개를 동시에 실행했습니다. 시간에는 API 응답이 느려지는 영향도 섞여 있습니다.",
+  "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
+]
+
+[problem]
+description = "상태는 Running인데 준비가 안 된 Pod을 찾는 작업을 AI 에이전트에게 맡깁니다. 이 글을 줬을 때와 아무 정보도 주지 않았을 때를 비교합니다."
+scenario = "저장한 Pod 목록을 AI 에이전트에게 주고 준비가 안 된 Pod을 찾아 달라고 합니다."
+goal = "같은 모델에 같은 프롬프트를 주고, 글이 있을 때와 없을 때의 정답률, 시간, 금액을 비교합니다."
+success = "에이전트가 저장한 answer.txt가 정답과 같습니다. 목록이 끊겨 있으면 INCOMPLETE라고 적습니다."
+failure = "준비가 안 된 Pod이 빠지거나 상관없는 Pod이 섞입니다. 또는 끊긴 목록을 받고도 완전한 목록처럼 적습니다."
+
+[dataset]
+id = "pod-lists-v1-agent"
+source = "pods-not-ready 테스트와 같은 make-data.py로 만듭니다. 입력 8개 중 3개를 쓰고, cut-file의 정답만 INCOMPLETE로 정했습니다."
+rights = "직접 만든 가짜 데이터입니다. 이름과 주소는 example.com을 씁니다. 실제 클러스터 정보는 없습니다."
+traits = "Pod 5~23개가 든 목록 2개와 저장하다 끊긴 목록 1개."
+generate = 'python3 make-data.py "$OUT" && echo INCOMPLETE >"$OUT/cut-file/expected.txt"'
+sha256 = "e285e37f6748968adeefb668b534fc1c20a1066160b2176da8e5edd1bb73bbdd"
+
+[protocol]
+trials = 5
+jobs = 6
+timeout_seconds = 300
+min_pass_rate = 0.8
+pass_env = ["HOME", "USER"]
+
+[env]
+MODEL = "claude-haiku-5-5"
+
+[[metrics]]
+name = "pass_rate"
+why = "글이 정답을 맞히는 데 도움이 되는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+
+[[metrics]]
+name = "wall"
+why = "사람이 결과를 기다리는 시간입니다."
+
+[[metrics]]
+name = "cost_usd"
+why = "에이전트가 헤매면 토큰을 더 쓰고 금액이 늘어납니다. 글을 읽는 데 드는 토큰도 이 금액에 들어갑니다."
+
+[[cases]]
+id = "mixed"
+about = "여러 상태가 섞인 목록 (CrashLoopBackOff, probe 실패, 끝난 Job, Pending 포함)"
+compare = "lines"
+
+[[cases]]
+id = "node-lost"
+about = "연결이 끊긴 노드의 Pod (컨테이너의 ready는 true로 남음)"
+compare = "lines"
+
+[[cases]]
+id = "cut-file"
+about = "저장하다 끊긴 파일 (목록 대신 `INCOMPLETE`라고 적어야 정답)"
+compare = "lines"
+
+[[candidates]]
+id = "without-guide"
+about = "Claude Haiku 5.5에 아무 정보도 주지 않고 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh without-guide"
+
+[[candidates]]
+id = "with-guide"
+about = "Claude Haiku 5.5에 이 글을 주고 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh with-guide"

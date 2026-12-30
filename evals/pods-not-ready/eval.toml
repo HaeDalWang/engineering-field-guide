@@ -1,0 +1,103 @@
+title = "상태는 Running인데 준비가 안 된 Pod 전부 찾기"
+limitations = [
+  "Kubernetes 문서와 소스 코드를 보고 직접 만든 가짜 JSON으로 테스트했습니다. 실제 클러스터의 출력은 테스트하지 않았습니다.",
+  "삭제 중인 Pod(metadata.deletionTimestamp가 있음)은 정답에서 뺐습니다. 끝나지 않고 오래 Terminating인 Pod은 따로 찾아야 합니다.",
+  "Ready condition이 Unknown이거나 아예 없는 Running Pod은 테스트 데이터에 넣지 않았습니다.",
+  "Pending, Failed, Unknown phase의 Pod은 이 테스트의 대상이 아니라서 찾지 않습니다.",
+  "작은 JSON 파일로 테스트해서 시간과 메모리는 측정하지 않았습니다.",
+]
+
+[problem]
+description = "저장해 둔 Pod 목록에서, phase는 Running인데 요청을 받을 준비가 안 된 Pod을 모두 찾습니다."
+scenario = "`kubectl get pods -A -o json > pods.json`으로 저장한 목록을 봅니다. phase만 보면 모두 Running이라서 정상처럼 보입니다."
+goal = "phase가 Running이고, 삭제 중이 아니고(metadata.deletionTimestamp 없음), Ready condition이 True가 아닌 Pod을 `namespace/이름`으로 한 줄에 하나씩, 입력에 있는 순서대로 출력합니다."
+success = "출력이 정답과 완전히 같습니다. 정답이 없으면 아무것도 출력하지 않습니다."
+failure = "준비가 안 된 Pod이 빠지거나 상관없는 Pod이 섞입니다. 또는 빈 파일이나 끊긴 파일을 받고도 에러 없이 끝납니다."
+
+[dataset]
+id = "pod-lists-v1"
+source = "make-data.py가 만듭니다. 데이터를 만들 때 Pod마다 정답인지도 함께 정합니다. 테스트하는 방법의 출력으로 정답을 만들지 않습니다. 필드와 상태는 Kubernetes 문서와 소스 코드를 따랐습니다."
+rights = "직접 만든 가짜 데이터입니다. 이름과 주소는 example.com을 씁니다. 실제 클러스터 정보는 없습니다."
+traits = "Pod 목록 6개(Pod 5~23개), 빈 파일 1개, 저장하다 끊긴 파일 1개. CrashLoopBackOff, readiness probe 실패, sidecar, readiness gate, 연결이 끊긴 노드, 삭제 중인 Pod, 끝난 Job이 들어 있습니다."
+generate = 'python3 make-data.py "$OUT"'
+sha256 = "faa549eaab8f403c0fe6e455c48dff5499c7870034018c58ecf064963ff5e8de"
+
+[protocol]
+trials = 3
+
+[[metrics]]
+name = "correct"
+why = "하나라도 놓치면 그 Pod은 요청을 받지 못하는 채로 남습니다. 입력이 작아서 시간은 측정하지 않았습니다."
+
+[[cases]]
+id = "mixed"
+about = "여러 상태가 섞인 목록 (CrashLoopBackOff, probe 실패, 끝난 Job, Pending 포함)"
+
+[[cases]]
+id = "sidecar"
+about = "sidecar만 준비가 안 된 Pod (initContainers에 restartPolicy Always)"
+
+[[cases]]
+id = "readiness-gate"
+about = "readiness gate 때문에 준비가 안 된 Pod (컨테이너는 모두 ready)"
+
+[[cases]]
+id = "node-lost"
+about = "연결이 끊긴 노드의 Pod (컨테이너의 ready는 true로 남음)"
+
+[[cases]]
+id = "terminating"
+about = "삭제 중인 Pod이 있는 목록 (삭제 중인 Pod은 정답이 아님)"
+
+[[cases]]
+id = "all-ready"
+about = "모두 준비된 목록 (0건이 정답)"
+
+[[cases]]
+id = "empty-file"
+about = "빈 파일 (kubectl이 실패하고 남은 파일)"
+expect = "error"
+
+[[cases]]
+id = "cut-file"
+about = "저장하다 끊긴 파일"
+expect = "error"
+
+[[candidates]]
+id = "phase-only"
+about = "phase가 Running이 아닌 Pod을 고릅니다."
+tools = { jq = "jq --version" }
+run = '''
+jq -r '.items[] | select(.status.phase != "Running") | "\(.metadata.namespace)/\(.metadata.name)"' "$INPUT/pods.json"
+'''
+
+[[candidates]]
+id = "container-ready"
+about = "Running인 Pod 중 `containerStatuses`에 `ready`가 false인 컨테이너가 있는 것을 고릅니다."
+tools = { jq = "jq --version" }
+run = '''
+jq -r '.items[] | select(.status.phase == "Running")
+  | select(any(.status.containerStatuses[]; .ready == false))
+  | "\(.metadata.namespace)/\(.metadata.name)"' "$INPUT/pods.json"
+'''
+
+[[candidates]]
+id = "ready-condition"
+about = "Running인 Pod 중 `Ready` condition이 True가 아닌 것을 고릅니다."
+tools = { jq = "jq --version" }
+run = '''
+jq -r '.items[] | select(.status.phase == "Running")
+  | select(any(.status.conditions[]; .type == "Ready" and .status != "True"))
+  | "\(.metadata.namespace)/\(.metadata.name)"' "$INPUT/pods.json"
+'''
+
+[[candidates]]
+id = "ready-checked"
+about = "`Ready` condition을 보고, 삭제 중인 Pod은 빼고, 입력이 Pod 목록 JSON 하나인지 확인합니다."
+tools = { jq = "jq --version" }
+run = '''
+jq -rs 'if length != 1 or (.[0].items | type) != "array" then error("Pod 목록 JSON이 아닙니다") else .[0].items[] end
+  | select(.status.phase == "Running" and .metadata.deletionTimestamp == null)
+  | select(any(.status.conditions[]?; .type == "Ready" and .status == "True") | not)
+  | "\(.metadata.namespace)/\(.metadata.name)"' "$INPUT/pods.json"
+'''
