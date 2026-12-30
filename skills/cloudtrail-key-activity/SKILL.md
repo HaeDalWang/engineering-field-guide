@@ -1,6 +1,6 @@
 ---
 name: cloudtrail-key-activity
-description: 내려받은 CloudTrail 로그 폴더(.json.gz)에서 액세스 키 하나가 한 일을 빠짐없이 뽑는다. Use when asked what an AWS access key (AKIA…, ASIA…) did, about a leaked key, or to search downloaded CloudTrail log files for one key.
+description: 내려받은 CloudTrail 로그 폴더(.json.gz)에서 액세스 키 하나로 한 일을 전부 찾는다. Use when asked what an AWS access key (AKIA…, ASIA…) did, about a leaked key, or to search downloaded CloudTrail log files for one key.
 ---
 
 # One access key in CloudTrail log files

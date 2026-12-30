@@ -1,30 +1,27 @@
-# 에이전트 스킬: 액세스 키가 한 일 찾기
+# AI 에이전트 스킬: CloudTrail 로그에서 액세스 키 추적하기
 
-[cloudtrail-key-activity](../../skills/cloudtrail-key-activity/SKILL.md)는 [같은 이름의 글](../recipes/cloudtrail-key-activity.md)에서 확인한 방법을 에이전트가 바로 쓰게 한 스킬이다.
-스킬 폴더를 프로젝트의 `.claude/skills/`에 복사하면, 유출된 키를 조사해 달라고 할 때 에이전트가 스스로 읽는다.
+[유출된 액세스 키로 한 일을 CloudTrail 로그에서 전부 찾기](../recipes/cloudtrail-key-activity.md)의 방법을 AI 에이전트가 바로 쓸 수 있게 만든 스킬입니다. 스킬은 에이전트가 작업할 때 참고하는 지침과 스크립트를 모아 둔 폴더입니다. 이 스킬에는 [SKILL.md](../../skills/cloudtrail-key-activity/SKILL.md)(지침)와 [find_key.py](../../skills/cloudtrail-key-activity/find_key.py)(스크립트)가 들어 있습니다.
 
-## 어떻게 시험했나
+## 쓰는 법
 
-사람이 푼 것과 같은 로그, 같은 정답으로 에이전트에게 문제를 냈다. 지시문과 모델은 같고 스킬 폴더가 있느냐만 다르다.
-에이전트는 빈 폴더에서 시작한다. 홈 폴더, 정답을 만드는 스크립트, 네트워크에는 닿지 못한다.
+Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는 필요 없습니다.
 
-## 근거
+1. 이 저장소의 `skills/cloudtrail-key-activity` 폴더를 내 프로젝트의 `.claude/skills/` 아래에 복사합니다.
+2. CloudTrail 로그(`.json.gz`)를 폴더째 내려받습니다. 폴더 구조는 그대로 둡니다.
+3. "액세스 키 AKIA…가 유출됐어. ./logs 폴더의 CloudTrail 로그에서 이 키로 한 일을 전부 찾아서 events.tsv로 저장해 줘"처럼 부탁합니다. 에이전트가 알아서 이 스킬을 찾아 씁니다. 결과 형식은 [가이드의 결과 예시](../recipes/cloudtrail-key-activity.md#결과-예시)와 같습니다.
+
+## 테스트 방법
+
+같은 모델에 같은 프롬프트를 주고, 스킬이 있는지만 다르게 했습니다. 로그와 정답은 위에 링크한 가이드의 테스트와 같습니다.
+
+에이전트는 빈 폴더에서 시작하고, 로그 폴더만 읽을 수 있습니다. 정답을 만드는 스크립트와 네트워크에는 접근할 수 없습니다. 에이전트가 "다 찾았다"고 말해도 믿지 않고, 저장한 결과 파일을 정답과 비교했습니다.
+
+## 한계
+
+- 모델 하나(Claude Haiku 5.5), 문제 하나로만 테스트했습니다. 더 큰 모델에서는 차이가 줄어들 수 있습니다.
+- Claude Code가 아닌 다른 에이전트로는 테스트하지 않았습니다.
+
+## 테스트 결과
 
 <!-- efg eval=skill-cloudtrail-key-activity candidate=with-skill -->
-**검증 등급 L3: 비교 평가됨**
-
-**macOS 27.2.1 · Apple M5** · 2026-12-30 · [실험 기록](../../evidence/skill-cloudtrail-key-activity-20261230T001333Z/report.md)
-
-- 정답률: `without-skill` 15번 중 15번, `with-skill` 15번 중 15번. 차이를 확인하지 못했다.
-- 모든 방법이 맞게 답한 실행만 짝지어 비교했다(모든 상황을 합침)
-  - 시간: 가장 빠른 방법은 `with-skill`(11.09초), 다음은 `without-skill`(37.40초). 15판을 모두 이겼다.
-  - `input_tokens`: 값이 가장 낮은 방법은 `with-skill`(71,025), 다음은 `without-skill`(329,195). 15판을 모두 이겼다.
-  - `output_tokens`: 값이 가장 낮은 방법은 `with-skill`(1,915), 다음은 `without-skill`(7,777). 15판을 모두 이겼다.
-
-맞게 답한 방법: `without-skill`, `with-skill`
 <!-- /efg -->
-
-## 알려진 한계
-
-- 모델 하나, 문제 하나로 잰 결과다.
-- 시험하다가 스킬의 스크립트가 macOS 샌드박스 안에서 멈추는 것을 찾아 고쳤다. 지금 근거는 고친 뒤의 것이다.

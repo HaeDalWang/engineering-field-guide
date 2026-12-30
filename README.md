@@ -1,71 +1,84 @@
 # Engineering Field Guide
 
-명령과 도구를 실제로 돌려 보고, 정답을 낸 것만 싣는 가이드다.
-"빠르다", "이걸 써라" 같은 문장은 사람이 적지 않는다. `efg`가 실험 결과에서 계산해 글에 넣는다.
+정답을 미리 만들어 둔 테스트 데이터로 직접 돌려 보고, 정답이 나온 명령어만 올리는 가이드입니다.
 
-## 왜 필요한가
+CLI 명령어뿐 아니라 AI 에이전트용 스킬(에이전트가 참고할 지침과 스크립트를 모아 둔 폴더)도 같은 방식으로 테스트합니다. 이 저장소에 들어 있는 Rust CLI `efg`가 테스트를 실행하고, 글에 들어가는 테스트 결과까지 자동으로 씁니다.
 
-AWS 로그에서 유출된 액세스 키가 한 일을 찾는 명령이다.
+## 만든 이유
+
+유출된 AWS 액세스 키로 무슨 일을 했는지 CloudTrail 로그에서 찾으려고 이 명령을 테스트했습니다.
 
 ```bash
 rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | select(.userIdentity.accessKeyId == $key)
   | [.eventTime, .eventSource, .eventName, .sourceIPAddress, .eventID] | @tsv' | sort -u
 ```
 
-이 명령은 정답이 30건인 로그에서 0건을 찾고 오류 없이 끝났다([실험 기록](evidence/cloudtrail-key-activity-20261230T000133Z/report.md)).
-로그 폴더가 `*.gz`를 무시하는 git 저장소 안에 있어서 `rg`가 파일을 건너뛴 것이다. 화면만 보면 "이 키는 아무 일도 하지 않았다"로 읽힌다.
+정답은 30건인데 0건이 나왔습니다. 에러도 없었고 exit code는 0이었습니다.
 
-그래서 여기서는 정답을 아는 자료로 먼저 채점하고, 맞힌 방법만 시간을 잰다. 틀린 방법과 그 출력도 근거에 남긴다.
+로그 폴더가 git 저장소 안에 있고 `.gitignore`에 `*.gz`가 있어서, ripgrep(`rg`)이 로그 파일을 전부 건너뛴 것입니다. 이 결과만 보면 유출된 키로 아무 일도 없었다고 오해하게 됩니다.
 
-## 글
+그래서 이 가이드에는 정답과 비교해 본 명령만 올립니다. 위 테스트의 전체 기록은 [report.md](evidence/cloudtrail-key-activity-20261230T000133Z/report.md)에 있습니다.
 
-- [유출된 액세스 키가 한 일을 CloudTrail 로그에서 전부 뽑기](guide/recipes/cloudtrail-key-activity.md)
-- [Terraform plan을 적용하면 없어지는 리소스를 전부 찾기](guide/recipes/terraform-plan-destroys.md)
-- [에이전트 스킬: 액세스 키가 한 일 찾기](guide/skills/cloudtrail-key-activity.md)
+## 가이드 목록
 
-## 돌려 보기
+- [유출된 액세스 키로 한 일을 CloudTrail 로그에서 전부 찾기](guide/recipes/cloudtrail-key-activity.md)
+- [Terraform plan에서 삭제될 리소스 전부 찾기](guide/recipes/terraform-plan-destroys.md)
+- [AI 에이전트 스킬: CloudTrail 로그에서 액세스 키 추적하기](guide/skills/cloudtrail-key-activity.md)
+
+## 어떻게 테스트하나
+
+1. 테스트 데이터와 정답을 스크립트로 함께 만듭니다.
+2. 같은 문제를 푸는 여러 방법을 같은 데이터로 실행하고 출력을 정답과 비교합니다. 깨진 파일이나 빈 폴더 같은 테스트 케이스도 넣습니다.
+3. 한 번이라도 틀린 방법은 실패로 처리합니다. 실행할 때마다 답이 달라지는 AI 에이전트는 통과 기준을 따로 정합니다(예: 5번 중 4번 이상).
+4. 속도가 중요한 문제라면, 통과한 방법만 번갈아 가며 20번씩 실행해 시간과 메모리를 측정합니다.
+5. 실패한 방법의 출력까지 모든 기록을 `evidence/` 폴더에 남깁니다.
+
+글에 들어가는 테스트 결과는 `efg`가 기록을 보고 채웁니다. 사람이 숫자를 고치거나 본문에 "빠르다", "추천한다"라고 적으면 검사 명령(`efg check`)에서 에러가 납니다.
+
+## 검증 단계
+
+글마다 얼마나 확인했는지를 `L0`부터 `L3`까지로 표시합니다. 글쓴이가 정하지 않고 `efg`가 테스트 정의와 기록을 보고 매깁니다.
+
+- `L0`: 직접 실행해 보지 않고 문서만 보고 정리했습니다.
+- `L1`: 직접 실행해 보니 정답이 나왔습니다.
+- `L2`: 통과 기준을 정해 놓고 테스트 케이스마다 3번 이상 실행해 모두 통과했습니다.
+- `L3`: `L2`에 더해, 결과를 보기 전에 통과 기준을 커밋했고, 다른 방법과 같은 조건에서 10번 이상 실행해 비교했습니다. 테스트의 한계도 적어 두었습니다.
+
+명령어를 소개하는 글은 `L2` 이상만 올립니다. 지금 있는 글은 모두 `L2`나 `L3`입니다.
+
+## 직접 돌려 보기
+
+가이드의 명령어만 쓰려면 설치할 것이 없습니다. 테스트를 직접 돌려 보려면 Rust와 `jq`가 필요합니다. 아래는 `efg`를 설치하고 가장 짧은 테스트(약 1초)를 돌리는 예입니다.
 
 ```bash
-cargo install --path .             # efg 설치
-efg check                          # 남은 근거를 다시 채점하고, 글이 근거와 맞는지 본다
-efg run terraform-plan-destroys    # 실험을 다시 한다
+git clone https://github.com/HaeDalWang/engineering-field-guide
+cd engineering-field-guide
+cargo install --path .
+efg check
+efg run terraform-plan-destroys
 ```
 
-Linux에서 같은 실험을 하려면 Docker를 쓴다.
+- `efg check`: `evidence/`에 저장된 출력을 정답과 다시 비교하고, 글에 적힌 결과가 테스트 기록과 같은지 검사합니다.
+- `efg run <테스트 이름>`: 테스트를 실행하고 결과를 `evidence/`에 새 폴더로 저장합니다. 테스트 이름은 `evals/` 아래의 폴더 이름입니다.
+
+Rust를 설치하지 않고 Docker로 돌릴 수도 있습니다.
 
 ```bash
 docker build -t efg .
 docker run --rm -v "$PWD:/guide" efg run terraform-plan-destroys
 ```
 
-## 글 하나를 더하는 순서
+## 알아 둘 점
 
-1. `evals/<이름>/eval.toml`에 문제, 자료와 정답, 후보 명령, 재는 값과 그 이유를 적는다. [작은 예](evals/terraform-plan-destroys/eval.toml)
-2. 커밋한다. 결과를 보기 전에 기준을 정했다는 증거가 된다.
-3. `efg run <이름>`으로 돌린다. 틀린 후보도 근거에 그대로 남는다.
-4. `guide/`에 글을 쓰고, 근거가 들어갈 자리에 `<!-- efg eval=<이름> -->`와 `<!-- /efg -->` 두 줄을 넣는다.
-5. `efg check --fix`를 돌리면 등급과 비교 문장이 채워진다.
+- 이미 커밋한 테스트 기록을 누가 고치거나 지우면 `efg check`가 git 기록을 보고 찾아냅니다. 커밋하기 전에 지운 기록이나, 처음부터 가짜로 만든 기록은 찾지 못합니다. 의심되면 `efg run`으로 다시 돌려 보면 됩니다.
+- 시간과 메모리는 같은 컴퓨터에서 함께 실행한 것끼리만 비교합니다.
+- 메모리는 프로세스 하나가 쓴 최대값입니다. 프로세스를 여러 개 띄우는 방법은 실제 합계가 더 큽니다.
+- `efg`는 샌드박스 없이 내 셸에서 명령을 그대로 실행합니다. 남이 만든 테스트는 내용을 읽어 본 뒤에 돌리세요.
 
-후보는 명령 한 덩어리다. CLI 도구, 스크립트, 에이전트 실행이 모두 후보가 될 수 있다.
+## 더 보기
 
-## 등급
-
-- **L0 조사만 함**: 문서만 읽었다.
-- **L1 실행 확인**: 돌려 보니 정답이 나왔다. 문제 정의가 없거나 세 번을 채우지 못했다.
-- **L2 문제 해결 확인**: 문제와 실패 조건을 정했고, 모든 상황에서 세 번 이상 정답이었다.
-- **L3 비교 평가됨**: 기준을 먼저 커밋했고, 같은 자료로 다른 방법과 10번 이상 겨뤘고, 한계를 적었다.
-
-`guide/recipes/`에는 L2부터 실을 수 있다.
-
-## 어디까지 믿을 수 있나
-
-- 커밋된 근거를 고치거나 지우면 `efg check`가 잡는다. 커밋하기 전에 지운 실험과, 처음부터 원본 출력까지 통째로 꾸민 근거는 못 잡는다. 확인하려면 다시 돌려야 한다.
-- 비교 표현 검사는 정해 둔 단어만 찾는다. 돌려 말한 문장은 지나칠 수 있다.
-- 시간과 메모리는 한 실험 안에서만 비교한다. 다른 컴퓨터의 숫자와 견주지 않는다.
-- 메모리는 가장 큰 프로세스 하나의 값이다. 여러 프로세스를 쓰는 방법은 합계가 더 크다.
-- 후보 명령을 가둬 두지는 않는다. 에이전트처럼 스스로 돌아다니는 후보는 정답을 만드는 스크립트를 찾아낼 수 있다. [agent.sh](evals/skill-cloudtrail-key-activity/agent.sh)처럼 읽을 수 있는 곳을 막고 돌린다.
-
-이렇게 만든 이유는 [docs/HOW-IT-WORKS.html](docs/HOW-IT-WORKS.html)에 있다. 내려받아 브라우저로 연다.
+- 새 글을 추가하는 방법: [CONTRIBUTING.md](CONTRIBUTING.md)
+- 이렇게 설계한 이유: [docs/HOW-IT-WORKS.html](docs/HOW-IT-WORKS.html) (내려받아 브라우저로 여세요)
 
 ## 라이선스
 
