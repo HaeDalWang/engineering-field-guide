@@ -115,14 +115,14 @@ fn claims(line: &str) -> Vec<String> {
 }
 
 /// 앞뒤 빈 줄과 줄 끝 공백을 없애고, 줄 단위로만 맞도록 앞뒤에 줄바꿈을 붙인다.
-fn normalize<'a>(lines: impl Iterator<Item = &'a str>) -> String {
+pub fn normalize<'a>(lines: impl Iterator<Item = &'a str>) -> String {
     let lines: Vec<&str> = lines.map(str::trim_end).collect();
     let first = lines.iter().position(|l| !l.is_empty()).unwrap_or(lines.len());
     let last = lines.iter().rposition(|l| !l.is_empty()).map_or(first, |i| i + 1);
     format!("\n{}\n", lines[first..last].join("\n"))
 }
 
-fn contains(text: &str, code: &str) -> bool {
+pub fn contains(text: &str, code: &str) -> bool {
     normalize(text.lines()).contains(code)
 }
 

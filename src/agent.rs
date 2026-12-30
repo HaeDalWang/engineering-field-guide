@@ -1,17 +1,24 @@
 //! 글을 받은 AI 에이전트가 아무것도 받지 않은 에이전트보다 나은지 본다.
 
 use crate::def::Definition;
+use crate::files;
 use crate::guide;
 use crate::record::Experiment;
 use crate::report;
 use crate::stats;
 use std::collections::BTreeSet;
+use std::fs;
 use std::path::Path;
 
 const WITHOUT: &str = "without-";
 const WITH: &str = "with-";
 const METRICS: [&str; 3] = ["pass_rate", "wall", "cost_usd"];
-const LOST: &str = "이 글을 준 에이전트가 아무 정보도 주지 않은 에이전트를 이기지 못했습니다.";
+fn lost(who: &str) -> String {
+    format!("{who} 에이전트가 아무 정보도 주지 않은 에이전트를 이기지 못했습니다.")
+}
+
+/// 이기려면 줄어야 하는 최소 비율, 높아져야 하는 최소 정답률
+const BAR: f64 = 0.30;
 
 pub struct Gate {
     /// 글의 테스트 결과 블록 끝에 붙일 부분
@@ -19,12 +26,17 @@ pub struct Gate {
     pub problems: Vec<String>,
 }
 
-/// 테스트 기록 하나에서 이긴 항목
+/// 테스트 기록 하나에서 기준(BAR)을 넘어 이긴 항목의 크기. 시간, 금액은 줄어든 %, 정답률은 높아진 %포인트.
 #[derive(Default)]
 struct Win {
-    accuracy: bool,
-    time: bool,
-    cost: bool,
+    accuracy: Option<u32>,
+    time: Option<u32>,
+    cost: Option<u32>,
+}
+
+/// 소수점 아래는 버려서 실제보다 크게 말하지 않는다.
+fn percent(ratio: f64) -> u32 {
+    (ratio * 100.0 + 1e-9).floor().max(0.0) as u32
 }
 
 /// with가 이기면 Ok, 아니면 진 이유.
@@ -34,29 +46,65 @@ fn judge(
     without: &str,
     passing: &BTreeSet<String>,
 ) -> Result<Win, String> {
-    let count =
-        |id: &str| e.candidates.iter().find(|c| c.id == id).map_or(0, |c| stats::pass_counts(c).0);
-    // (with가 1위, without이 1위)
-    let lead = |metric: &str| {
-        let verdict = stats::compare(e, None, metric, passing);
-        (verdict.winner() == Some(with), verdict.winner() == Some(without))
-    };
-    let accuracy = stats::pass_rate(e, passing).winner() == Some(with);
-    let ((time, slower), (cost, dearer)) = (lead("wall"), lead("cost_usd"));
-    let (a, b) = (count(with), count(without));
-    if accuracy || (a >= b && (time || cost) && !slower && !dearer) {
-        return Ok(Win { accuracy, time, cost });
-    }
+    let counts =
+        |id: &str| e.candidates.iter().find(|c| c.id == id).map_or((0, 1), stats::pass_counts);
+    let (a, b) = (counts(with), counts(without));
+    let mut small = Vec::new();
     let mut lost = Vec::new();
-    if a < b {
-        lost.push(format!("정답 횟수가 적습니다 ({a}번, 아무 정보도 주지 않은 쪽은 {b}번)"));
+    // 정답률
+    let gap = a.0 as f64 / a.1.max(1) as f64 - b.0 as f64 / b.1.max(1) as f64;
+    let mut win = Win::default();
+    if stats::pass_rate(e, passing).winner() == Some(with) {
+        if gap >= BAR {
+            win.accuracy = Some(percent(gap));
+        } else {
+            small.push(format!(
+                "정답률은 {}%포인트 높았습니다. {}%포인트 이상이어야 합니다",
+                percent(gap),
+                percent(BAR)
+            ));
+        }
     }
-    if slower {
-        lost.push("시간이 더 깁니다".into());
+    // 시간, 금액. 이긴 쪽이 without이면 진 것이다.
+    let mut worse = Vec::new();
+    for (metric, label) in [("wall", "시간"), ("cost_usd", "금액")] {
+        let winner = stats::compare(e, None, metric, passing).winner().map(str::to_owned);
+        if winner.as_deref() == Some(without) {
+            worse.push(match metric {
+                "wall" => "시간이 더 깁니다",
+                _ => "금액이 더 많습니다",
+            });
+            continue;
+        }
+        if winner.as_deref() != Some(with) {
+            continue;
+        }
+        let medians = stats::medians(e, None, metric, passing);
+        let (Some(x), Some(y)) = (medians.get(with), medians.get(without)) else { continue };
+        if *x <= (1.0 - BAR) * y {
+            *(if metric == "wall" { &mut win.time } else { &mut win.cost }) =
+                Some(percent(1.0 - x / y));
+        } else {
+            small.push(format!(
+                "{label}은 {}% 줄었습니다. {}% 이상이어야 합니다",
+                percent(1.0 - x / y),
+                percent(BAR)
+            ));
+        }
     }
-    if dearer {
-        lost.push("금액이 더 많습니다".into());
+    if win.accuracy.is_some()
+        || (a.0 >= b.0 && (win.time.is_some() || win.cost.is_some()) && worse.is_empty())
+    {
+        return Ok(win);
     }
+    if a.0 < b.0 {
+        lost.push(format!(
+            "정답 횟수가 적습니다 ({}번, 아무 정보도 주지 않은 쪽은 {}번)",
+            a.0, b.0
+        ));
+    }
+    lost.extend(worse.iter().map(|w| w.to_string()));
+    lost.extend(small);
     if lost.is_empty() {
         lost.push("뚜렷한 차이가 없습니다".into());
     }
@@ -79,24 +127,73 @@ fn shape(definition: &Definition) -> Result<(&str, &str), String> {
     }
 }
 
-fn sentence(wins: &[Win]) -> Option<&'static str> {
-    if wins.iter().all(|w| w.accuracy) {
-        return Some(
-            "이 글을 준 에이전트가 아무 정보도 주지 않은 에이전트보다 정답을 더 많이 맞혔습니다.",
-        );
+/// 모든 기록에서 이긴 항목만, 가장 작은 크기로 말한다.
+fn least(wins: &[Win], pick: fn(&Win) -> Option<u32>) -> Option<u32> {
+    wins.iter().map(pick).min().flatten()
+}
+
+fn sentence(wins: &[Win], who: &str) -> Option<String> {
+    if let Some(points) = least(wins, |w| w.accuracy) {
+        return Some(format!(
+            "{who} 에이전트가 아무 정보도 주지 않은 에이전트보다 정답을 더 많이 맞혔습니다. 정답률이 {points}%포인트 높았습니다."
+        ));
     }
-    match (wins.iter().all(|w| w.time), wins.iter().all(|w| w.cost)) {
-        (true, true) => Some(
-            "정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 시간이 더 짧고 금액이 더 적었습니다.",
-        ),
-        (true, false) => {
-            Some("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 시간이 더 짧았습니다.")
-        }
-        (false, true) => {
-            Some("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 금액이 더 적었습니다.")
-        }
-        (false, false) => None,
+    let time = least(wins, |w| w.time).map(|p| format!("시간을 {p}%"));
+    let cost = least(wins, |w| w.cost).map(|p| format!("금액을 {p}%"));
+    let both: Vec<String> = [time, cost].into_iter().flatten().collect();
+    (!both.is_empty()).then(|| {
+        format!("정답 횟수는 뒤지지 않았고, {who} 에이전트가 {} 줄였습니다.", both.join(", "))
+    })
+}
+
+/// 에이전트에게만 가는 파일들의 (경로, 내용): guide.md와 skill/ 아래 글 파일
+fn given_files(root: &Path, agent: &str) -> Result<Vec<(String, String)>, String> {
+    let dir = root.join("evals").join(agent);
+    let mut names = vec!["guide.md".to_string()];
+    if dir.join("skill").is_dir() {
+        let (found, _) = files::list_definition(&dir.join("skill"))?;
+        names.extend(found.into_iter().map(|f| format!("skill/{f}")));
     }
+    // 글이 아닌 파일은 읽지 못하므로 건너뛴다.
+    Ok(names
+        .into_iter()
+        .filter_map(|n| fs::read_to_string(dir.join(&n)).ok().map(|text| (n, text)))
+        .collect())
+}
+
+/// 에이전트에게 가는 글이 테스트 케이스의 정답을 그대로 담고 있으면 그 케이스와 파일
+fn leaks(
+    root: &Path,
+    counted: &[&Experiment],
+    definition: &Definition,
+    agent: &str,
+) -> Result<Vec<String>, String> {
+    let given = given_files(root, agent)?;
+    let mut found = Vec::new();
+    for case in &definition.cases {
+        for e in counted {
+            let path = root
+                .join("evidence")
+                .join(&e.experiment_id)
+                .join(format!("expected/{}.txt", case.id));
+            let Ok(text) = fs::read_to_string(&path) else { continue };
+            let answer = guide::normalize(text.lines());
+            // 비었거나 한 단어뿐인 정답(INCOMPLETE 등)은 글에 있어도 알려 주는 것이 아니다.
+            if text.split_whitespace().count() <= 1 {
+                continue;
+            }
+            if let Some((name, _)) = given.iter().find(|(_, t)| guide::contains(t, &answer)) {
+                let message = format!(
+                    "글의 예시가 케이스 {}의 정답을 그대로 보여 줍니다 (evals/{agent}/{name}). 다른 데이터로 예시를 바꾸세요",
+                    case.id
+                );
+                if !found.contains(&message) {
+                    found.push(message);
+                }
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// same이 true이면 agent가 글의 본문 테스트와 같아서 표를 다시 싣지 않는다.
@@ -126,22 +223,27 @@ pub fn gate(
     if !counted.iter().any(|e| e.committed_before_run) {
         problems.push("테스트 정의를 커밋한 뒤에 실행한 기록이 있어야 합니다".into());
     }
+    problems.extend(leaks(root, &counted, &definition, agent)?);
+    let who = if with == "with-skill" { "이 스킬을 준" } else { "이 글을 준" };
     let mut wins = Vec::new();
     for e in &counted {
         match judge(e, with, without, &passing) {
             Ok(win) => wins.push(win),
             Err(why) => problems.push(format!(
-                "이 글을 준 에이전트가 이기지 못했습니다 (테스트 기록 {}): {why}",
+                "{who} 에이전트가 이기지 못했습니다 (테스트 기록 {}): {why}",
                 e.experiment_id
             )),
         }
     }
-    let verdict =
-        if wins.len() == counted.len() && passing.contains(with) { sentence(&wins) } else { None };
+    let verdict = if wins.len() == counted.len() && passing.contains(with) {
+        sentence(&wins, who)
+    } else {
+        None
+    };
     if wins.len() == counted.len() && verdict.is_none() {
         problems.push("테스트 기록마다 이긴 항목이 달라서 이겼다고 할 수 없습니다".into());
     }
-    let mut section = format!("### AI 에이전트와 비교\n\n{}", verdict.unwrap_or(LOST));
+    let mut section = format!("### AI 에이전트와 비교\n\n{}", verdict.unwrap_or_else(|| lost(who)));
     if !same {
         let about = |id: &str| {
             definition.candidates.iter().find(|c| c.id == id).map_or("", |c| c.about.as_str())

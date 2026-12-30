@@ -903,6 +903,11 @@ fn no_answer_of_another_run_is_in_the_work_directory() {
 
 /// 에이전트 테스트: 방법마다 시간, 금액, 틀리는 횟수를 state 파일로 정한다.
 fn agent_eval() -> Eval {
+    agent_eval_for("g")
+}
+
+/// 방법 id는 `without-이름`, `with-이름`이다.
+fn agent_eval_for(name: &str) -> Eval {
     let script = |id: &str| {
         leak(format!(
             "n=$(cat \"$STATE/{id}.n\" 2>/dev/null || echo 0); n=$((n+1)); echo $n >\"$STATE/{id}.n\"\n\
@@ -915,14 +920,23 @@ fn agent_eval() -> Eval {
         trials: 10,
         protocol: "min_pass_rate = 0.5",
         metrics: &["pass_rate", "wall", "cost_usd"],
-        candidates: vec![("without-g", script("without-g")), ("with-g", script("with-g"))],
+        candidates: vec![
+            (leak(format!("without-{name}")), script(&format!("without-{name}"))),
+            (leak(format!("with-{name}")), script(&format!("with-{name}"))),
+        ],
         ..Eval::default()
     }
 }
 
 /// (id, 대기 초, 금액, 틀리는 횟수)
 fn behave(repo: &Repo, with: (&str, &str, u32), without: (&str, &str, u32)) {
-    for (id, (sleep, cost, wrong)) in [("with-g", with), ("without-g", without)] {
+    behave_for(repo, "g", with, without);
+}
+
+fn behave_for(repo: &Repo, name: &str, with: (&str, &str, u32), without: (&str, &str, u32)) {
+    for (id, (sleep, cost, wrong)) in
+        [(format!("with-{name}"), with), (format!("without-{name}"), without)]
+    {
         for (ext, value) in
             [("sleep", sleep.to_string()), ("cost", cost.to_string()), ("wrong", wrong.to_string())]
         {
@@ -995,7 +1009,7 @@ fn a_tie_with_less_time_wins() {
     assert_eq!(code, 0, "{text}");
     assert!(
         repo.read("guide/skills/s.md")
-            .contains("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 시간이 더 짧았습니다.")
+            .contains("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 시간을 ")
     );
 }
 
@@ -1006,7 +1020,7 @@ fn a_tie_with_less_cost_wins() {
     assert_eq!(code, 0, "{text}");
     let page = repo.read("guide/skills/s.md");
     assert!(
-        page.contains("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 금액이 더 적었습니다.")
+        page.contains("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 금액을 52% 줄였습니다.")
     );
     assert!(page.contains("$0.0043"), "{page}");
 }
@@ -1104,4 +1118,117 @@ fn the_agent_gets_the_page_itself() {
     repo.write("evals/t/guide.md", &copy.replace("본문", "다른 본문"));
     let (code, text) = repo.efg(&["check"]);
     assert!(code == 1 && text.contains("guide.md") && text.contains("다시 실행"), "{text}");
+}
+
+fn cost_only(with: &str, without: &str) -> (i32, String, String) {
+    let repo = agent_repo(("0", with, 0), ("0", without, 0));
+    let (code, text) = gate(&repo);
+    (code, text, repo.read("guide/skills/s.md"))
+}
+
+#[test]
+fn thirty_percent_cheaper_wins_and_twenty_nine_does_not() {
+    let (code, text, _) = cost_only("0.71", "1.00");
+    assert!(code == 1 && text.contains("금액은 29% 줄었습니다. 30% 이상이어야 합니다"), "{text}");
+    let (code, text, page) = cost_only("0.70", "1.00");
+    assert_eq!(code, 0, "{text}");
+    assert!(
+        page.contains("정답 횟수는 뒤지지 않았고, 이 글을 준 에이전트가 금액을 30% 줄였습니다."),
+        "{page}"
+    );
+}
+
+#[test]
+fn a_small_time_win_fails_with_the_measured_size() {
+    let repo = agent_repo(("0.3", "0.01", 0), ("0.4", "0.01", 0));
+    let (code, text) = gate(&repo);
+    assert!(code == 1 && text.contains("시간은 ") && text.contains("% 이상이어야"), "{text}");
+}
+
+#[test]
+fn the_sentence_names_the_size_of_time_and_cost() {
+    let repo = agent_repo(("0.05", "0.1", 0), ("0.4", "1.0", 0));
+    let (code, text) = gate(&repo);
+    assert_eq!(code, 0, "{text}");
+    let page = repo.read("guide/skills/s.md");
+    assert!(
+        page.contains("이 글을 준 에이전트가 시간을 ")
+            && page.contains("%, 금액을 90% 줄였습니다.")
+    );
+}
+
+#[test]
+fn twenty_points_more_accuracy_fails_even_when_significant() {
+    let mut eval = agent_eval();
+    eval.trials = 100;
+    let repo = Repo::new();
+    repo.define(&eval);
+    repo.commit();
+    behave(&repo, SAME, ("0", "0.01", 20));
+    repo.run();
+    let (code, text) = gate(&repo);
+    assert!(
+        code == 1 && text.contains("정답률은 20%포인트 높았습니다. 30%포인트 이상이어야"),
+        "{text}"
+    );
+}
+
+#[test]
+fn thirty_points_more_accuracy_wins() {
+    let mut eval = agent_eval();
+    eval.trials = 100;
+    let repo = Repo::new();
+    repo.define(&eval);
+    repo.commit();
+    behave(&repo, SAME, ("0", "0.01", 30));
+    repo.run();
+    let (code, text) = gate(&repo);
+    assert_eq!(code, 0, "{text}");
+    assert!(repo.read("guide/skills/s.md").contains("정답률이 30%포인트 높았습니다."));
+}
+
+/// 정답이 두 단어인 케이스로, 에이전트에게 주는 파일 하나를 정의에 넣고 커밋한 뒤 실행한다.
+fn leaky_repo(file: &str, text: &str, answer: &'static str) -> (i32, String) {
+    let repo = Repo::new();
+    let eval =
+        Eval { cases: vec![("a", "match", false, answer.trim_end(), answer)], ..agent_eval() };
+    repo.define(&eval);
+    repo.write(file, text);
+    repo.commit();
+    behave(&repo, ("0", "0.01", 0), ("0", "0.01", 8));
+    repo.run();
+    gate(&repo)
+}
+
+#[test]
+fn a_guide_with_the_answer_of_a_case_fails() {
+    let (code, text) = leaky_repo("evals/t/guide.md", "예시\n\nalpha beta\n", "alpha beta\n");
+    assert!(
+        code == 1 && text.contains("케이스 a의 정답") && text.contains("다른 데이터"),
+        "{text}"
+    );
+    let (code, text) = leaky_repo("evals/t/skill/ref/x.md", "alpha beta", "alpha beta\n");
+    assert!(code == 1 && text.contains("케이스 a의 정답"), "{text}");
+    // 줄 단위로 보므로 다른 줄 안에 들어 있는 글자는 걸리지 않는다.
+    let (code, text) = leaky_repo("evals/t/guide.md", "gamma alpha beta delta\n", "alpha beta\n");
+    assert_eq!(code, 0, "{text}");
+}
+
+#[test]
+fn a_one_word_answer_is_ignored() {
+    let (code, text) = leaky_repo("evals/t/guide.md", "INCOMPLETE\n", "INCOMPLETE\n");
+    assert_eq!(code, 0, "{text}");
+}
+
+#[test]
+fn the_skill_pair_says_skill() {
+    let repo = Repo::new();
+    repo.define(&agent_eval_for("skill"));
+    repo.commit();
+    behave_for(&repo, "skill", ("0", "0.01", 0), ("0", "0.01", 8));
+    repo.run();
+    let (code, text) = gate(&repo);
+    assert_eq!(code, 0, "{text}");
+    let page = repo.read("guide/skills/s.md");
+    assert!(page.contains("이 스킬을 준 에이전트가") && !page.contains("이 글을 준"), "{page}");
 }
