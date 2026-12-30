@@ -551,7 +551,7 @@ impl Session {
         let json = serde_json::to_string_pretty(experiment).map_err(|e| e.to_string())?;
         write("result.json", format!("{json}\n").as_bytes())?;
         write("report.md", report::report(&self.definition, experiment).as_bytes())?;
-        let sums = files::manifest(&self.record, &files::list(&self.record)?)?;
+        let sums = files::manifest(&self.record, &files::list_evidence(&self.record)?)?;
         write("SHA256SUMS", sums.as_bytes())?;
         if exec::interrupted() {
             return Err("중단됐다.".into());

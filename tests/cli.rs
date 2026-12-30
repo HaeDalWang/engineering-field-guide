@@ -417,8 +417,23 @@ fn check_finds_an_edited_raw_file() {
     repo.define(&Eval::default());
     let e = repo.run();
     assert_eq!(repo.efg(&["check"]).0, 0);
+    let sums = repo.read(&format!("{e}/SHA256SUMS"));
+    repo.write(&format!("{e}/SHA256SUMS"), &format!("{}  result.json\n{sums}", "0".repeat(64)));
+    repo.check_fails("SHA256SUMS가 efg가 쓴 것과 다르다");
+    repo.write(&format!("{e}/SHA256SUMS"), &sums);
     repo.write(&format!("{e}/raw/good/a.1.out"), "other\n");
     repo.check_fails("파일이 바뀌었다");
+}
+
+#[test]
+fn a_finder_file_in_the_record_folder_is_not_evidence() {
+    let repo = Repo::new();
+    let touch =
+        "cat \"$INPUT/f\"; for d in \"$STATE\"/../evidence/.*.tmp; do : >\"$d/.DS_Store\"; done";
+    repo.define(&with(vec![("good", touch)]));
+    let e = repo.run();
+    assert!(repo.0.join(&e).join(".DS_Store").exists());
+    assert_eq!(repo.efg(&["check"]).0, 0);
 }
 
 #[test]

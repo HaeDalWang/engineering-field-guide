@@ -1,3 +1,5 @@
 target/
 .tools/
 .DS_Store
+# 끝까지 돌지 못한 실험의 흔적. 커밋하면 근거로 남는다.
+evidence/.*.tmp/

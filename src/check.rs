@@ -75,15 +75,14 @@ fn read(path: &Path) -> Result<String, String> {
 /// 실험 폴더 하나. 읽을 수 없으면 Err, 읽었지만 맞지 않으면 문제 목록.
 fn verify(dir: &Path, name: &str) -> Result<(Experiment, Vec<String>), String> {
     let mut found = Vec::new();
-    let mut present = files::list(dir)?;
-    present.retain(|f| f != "SHA256SUMS" && !f.ends_with(".DS_Store"));
-    let recorded = read(&dir.join("SHA256SUMS"))?;
-    let actual = files::manifest(dir, &present)?;
+    let present = files::list_evidence(dir)?;
+    let sums = read(&dir.join("SHA256SUMS"))?;
+    let manifest = files::manifest(dir, &present)?;
     let by_file = |sums: &str| -> BTreeMap<String, String> {
         let lines = sums.lines().map(|l| l.split_once("  ").unwrap_or((l, l)));
         lines.map(|(hash, file)| (file.to_string(), hash.to_string())).collect()
     };
-    let (recorded, actual) = (by_file(&recorded), by_file(&actual));
+    let (recorded, actual) = (by_file(&sums), by_file(&manifest));
     for file in recorded.keys().chain(actual.keys()).collect::<BTreeSet<_>>() {
         let what = match (recorded.get(file), actual.get(file)) {
             (before, now) if before == now => continue,
@@ -92,6 +91,10 @@ fn verify(dir: &Path, name: &str) -> Result<(Experiment, Vec<String>), String> {
             _ => "파일이 바뀌었다",
         };
         found.push(format!("{file}: {what}"));
+    }
+    // 한 파일이 두 줄로 적혀 있으면 위에서는 마지막 줄만 본다.
+    if found.is_empty() && sums != manifest {
+        found.push("SHA256SUMS가 efg가 쓴 것과 다르다".into());
     }
 
     let experiment: Experiment = serde_json::from_str(&read(&dir.join("result.json"))?)
