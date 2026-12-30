@@ -1,0 +1,3 @@
+Bash {"command":"f=/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-37169-1798614338469064000/data/node-lost/input/pods.json; ls -l \"$f\" && python3 -c \"import json,sys; d=json.load(open(sys.argv[1])); print(d.get('kind'), len(d.get('items',[])))\" \"$f\"; pwd","description":"Check pods.json size and validity, and current directory"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-37169-1798614338469064000/data/node-lost/input/pods.json"}
+Write {"file_path":"/private/tmp/agent.AcaFsf/answer.txt","content":"shop/queue-0\nshop/worker-0\n"}
