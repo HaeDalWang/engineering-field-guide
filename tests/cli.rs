@@ -948,9 +948,16 @@ fn behave_for(repo: &Repo, name: &str, with: (&str, &str, u32), without: (&str, 
 
 const SAME: (&str, &str, u32) = ("0", "0.01", 0);
 
+/// guide/skills/s.md가 소개하는 스킬 s를 테스트 정의에 연결한다.
+fn define_skill(repo: &Repo, id: &str, eval: &Eval) {
+    repo.define_as(id, eval);
+    repo.write("skills/s/SKILL.md", "스킬");
+    std::os::unix::fs::symlink("../../skills/s", repo.0.join(format!("evals/{id}/skill"))).unwrap();
+}
+
 fn agent_repo(with: (&str, &str, u32), without: (&str, &str, u32)) -> Repo {
     let repo = Repo::new();
-    repo.define(&agent_eval());
+    define_skill(&repo, "t", &agent_eval());
     repo.commit();
     behave(&repo, with, without);
     repo.run();
@@ -984,7 +991,7 @@ fn a_page_without_agent_fails() {
 #[test]
 fn a_page_without_a_counting_record_fails() {
     let repo = Repo::new();
-    repo.define(&agent_eval());
+    define_skill(&repo, "t", &agent_eval());
     skill_page(&repo, "<!-- efg eval=t agent=t -->");
     let (code, text) = repo.efg(&["check"]);
     assert!(code == 1 && text.contains("기록이 없습니다"), "{text}");
@@ -1059,7 +1066,7 @@ fn records_that_disagree_fail() {
 #[test]
 fn a_run_before_the_commit_does_not_count() {
     let repo = Repo::new();
-    repo.define(&agent_eval());
+    define_skill(&repo, "t", &agent_eval());
     behave(&repo, ("0", "0.01", 0), ("0", "0.01", 8));
     repo.run();
     let (code, text) = gate(&repo);
@@ -1069,8 +1076,8 @@ fn a_run_before_the_commit_does_not_count() {
 #[test]
 fn another_eval_is_printed_and_the_same_eval_is_not_repeated() {
     let repo = Repo::new();
-    repo.define(&agent_eval());
-    repo.define_as("u", &agent_eval());
+    define_skill(&repo, "t", &agent_eval());
+    define_skill(&repo, "u", &agent_eval());
     repo.commit();
     behave(&repo, ("0", "0.01", 0), ("0", "0.01", 8));
     repo.run_as("u");
@@ -1105,7 +1112,7 @@ fn the_agent_gets_the_page_itself() {
     let page =
         |marker: &str, inside: &str| format!("# 글\n\n{body}\n{marker}\n{inside}<!-- /efg -->\n");
     let copy = page("<!-- efg eval=t -->", "");
-    repo.define(&agent_eval());
+    define_skill(&repo, "t", &agent_eval());
     repo.write("evals/t/guide.md", &copy);
     repo.commit();
     behave(&repo, ("0", "0.01", 0), ("0", "0.01", 8));
@@ -1162,7 +1169,7 @@ fn twenty_points_more_accuracy_fails_even_when_significant() {
     let mut eval = agent_eval();
     eval.trials = 100;
     let repo = Repo::new();
-    repo.define(&eval);
+    define_skill(&repo, "t", &eval);
     repo.commit();
     behave(&repo, SAME, ("0", "0.01", 20));
     repo.run();
@@ -1178,7 +1185,7 @@ fn thirty_points_more_accuracy_wins() {
     let mut eval = agent_eval();
     eval.trials = 100;
     let repo = Repo::new();
-    repo.define(&eval);
+    define_skill(&repo, "t", &eval);
     repo.commit();
     behave(&repo, SAME, ("0", "0.01", 30));
     repo.run();
@@ -1192,7 +1199,7 @@ fn leaky_repo(file: &str, text: &str, answer: &'static str) -> (i32, String) {
     let repo = Repo::new();
     let eval =
         Eval { cases: vec![("a", "match", false, answer.trim_end(), answer)], ..agent_eval() };
-    repo.define(&eval);
+    define_skill(&repo, "t", &eval);
     repo.write(file, text);
     repo.commit();
     behave(&repo, ("0", "0.01", 0), ("0", "0.01", 8));
@@ -1223,7 +1230,7 @@ fn a_one_word_answer_is_ignored() {
 #[test]
 fn the_skill_pair_says_skill() {
     let repo = Repo::new();
-    repo.define(&agent_eval_for("skill"));
+    define_skill(&repo, "t", &agent_eval_for("skill"));
     repo.commit();
     behave_for(&repo, "skill", ("0", "0.01", 0), ("0", "0.01", 8));
     repo.run();
@@ -1231,4 +1238,33 @@ fn the_skill_pair_says_skill() {
     assert_eq!(code, 0, "{text}");
     let page = repo.read("guide/skills/s.md");
     assert!(page.contains("이 스킬을 준 에이전트가") && !page.contains("이 글을 준"), "{page}");
+}
+
+#[test]
+fn a_skill_page_without_a_test_fails() {
+    let repo = agent_repo(SAME, SAME);
+    repo.write(
+        "guide/skills/s.md",
+        "# 글\n\n## 출처\n\nhttps://example.com\n\n<!-- efg -->\n<!-- /efg -->\n",
+    );
+    repo.efg(&["check", "--fix"]);
+    repo.check_fails("AI 에이전트와 비교한 테스트가 없습니다");
+}
+
+#[test]
+fn a_skill_page_cannot_borrow_the_win_of_another_skill() {
+    let repo = agent_repo(("0", "0.01", 0), ("0", "0.01", 8));
+    assert_eq!(gate(&repo).0, 0);
+    repo.write("skills/other/SKILL.md", "다른 스킬");
+    repo.write("guide/skills/other.md", &repo.read("guide/skills/s.md"));
+    repo.check_fails("skills/other");
+}
+
+#[test]
+fn exactly_thirty_points_and_thirty_percent_count() {
+    // 0.7 * 0.01은 부동소수점으로 0.0070보다 조금 작다.
+    let repo = agent_repo(("0", "0.0070", 0), ("0", "0.0100", 0));
+    let (code, text) = gate(&repo);
+    assert_eq!(code, 0, "{text}");
+    assert!(repo.read("guide/skills/s.md").contains("금액을 30% 줄였습니다."));
 }

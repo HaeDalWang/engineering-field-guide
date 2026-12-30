@@ -433,9 +433,7 @@ fn check_agent(
     grade: &mut Grade,
     problems: &mut Problems,
 ) -> Result<(), String> {
-    // 표시가 `<!-- efg -->`뿐인 글은 예전 규칙을 따른다.
-    let Some(eval) = mark.eval else { return Ok(()) };
-    let Some(agent) = mark.agent else {
+    let (Some(eval), Some(agent)) = (mark.eval, mark.agent) else {
         if name.starts_with("guide/recipes/") || name.starts_with("guide/skills/") {
             problems.add(name, open + 1, "AI 에이전트와 비교한 테스트가 없습니다. 표시에 `agent=테스트이름`을 붙이세요. 예: `<!-- efg eval=이름 agent=agent-이름 -->`");
         }
@@ -450,6 +448,14 @@ fn check_agent(
         });
         if !same {
             problems.add(name, open + 1, format!("evals/{agent}/guide.md가 이 글과 다릅니다. 이 글을 evals/{agent}/guide.md로 다시 복사하고 테스트를 다시 실행하세요"));
+        }
+    }
+    if let Some(page) = name.strip_prefix("guide/skills/").and_then(|n| n.strip_suffix(".md")) {
+        // 다른 스킬이 이긴 기록을 빌려 올 수 없게, 테스트한 스킬이 이 글의 스킬인지 본다.
+        let real = |path: String| fs::canonicalize(root.join(path)).ok();
+        let tested = real(format!("evals/{agent}/skill"));
+        if tested.is_none() || tested != real(format!("skills/{page}")) {
+            problems.add(name, open + 1, format!("이 글의 스킬을 테스트한 기록이 아닙니다. evals/{agent}/skill이 skills/{page} 폴더로 연결된 심볼릭 링크여야 합니다"));
         }
     }
     if !sound {
