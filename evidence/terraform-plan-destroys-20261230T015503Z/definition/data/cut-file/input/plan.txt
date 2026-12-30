@@ -1,0 +1,19 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+  - destroy
+-/+ destroy and then create replacement
++/- create replacement and then destroy
+
+Terraform will perform the following actions:
+
+  # terraform_data.changed will be updated in-place
+  ~ resource "terraform_data" "changed" {
+        id     = "129f3682-8476-c865-eaa8-4eb26caf475b"
+      ~ input  = "v1" -> "v2"
+      ~ output = "v1" -> (known after apply)
+    }
+
+ # terraform_data.handed_over will no longer be managed b

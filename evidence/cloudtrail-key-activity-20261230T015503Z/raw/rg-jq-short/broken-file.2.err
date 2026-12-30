@@ -1,0 +1,4 @@
+rg: /tmp/efg-1-1798595703758878118/data/broken-file/input/AWSLogs/111122223333/CloudTrail/ap-northeast-2/2026/12/01/111122223333_CloudTrail_ap-northeast-2_20261201T0150Z_aadcbd7615a7b0de.json.gz: 
+-------------------------------------------------------------------------------
+gzip: /tmp/efg-1-1798595703758878118/data/broken-file/input/AWSLogs/111122223333/CloudTrail/ap-northeast-2/2026/12/01/111122223333_CloudTrail_ap-northeast-2_20261201T0150Z_aadcbd7615a7b0de.json.gz: unexpected end of file
+-------------------------------------------------------------------------------
