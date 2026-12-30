@@ -19,7 +19,8 @@ const LEVELS: [&str; 4] = [
 // 쉼표나 공백으로 나눈 목록
 const RECIPE_HEADINGS: &str =
     "문제,준비,입력,실행 방법,결과 예시,결과 확인,이렇게 하면 틀립니다,한계,테스트 결과";
-const KOREAN_CLAIMS: &str = "빠르 빠른 빨라 빨리 느리 느린 최고 최적 추천 권장 우수 효율적";
+const KOREAN_CLAIMS: &str = "빠르 빠른 빠를 빠름 빠릅 빨라 빨랐 빨리 \
+    느리 느린 느릴 느림 느립 느려 느렸 최고 최적 추천 권장 우수 효율적";
 const WHOLE_WORDS: &str =
     "l0 l1 l2 l3 faster fastest slower slowest better best superior outperform recommend efficient";
 

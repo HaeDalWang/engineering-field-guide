@@ -606,6 +606,12 @@ fn code_blocks_and_claims_must_come_from_evidence() {
     );
     let (_, text) = page("이 방법이 가장 빠르다.\nThis is the Best way.\n");
     assert!(text.contains("\"빠르\"") && text.contains("\"best\""), "{text}");
+    // 받침이 바뀐 말도 잡는다.
+    for word in ["빠릅", "빠름", "빠를", "빨랐", "느립", "느림", "느릴", "느려", "느렸"]
+    {
+        let (_, text) = page(&format!("이 방법이 {word}\n"));
+        assert!(text.contains(&format!("\"{word}\"")), "{word}: {text}");
+    }
 }
 
 #[test]
