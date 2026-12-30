@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, 로그 폴더 /tmp/efg-41399-1798617274293082097/data/rare/input, 결과는 현재 폴더 answer.tsv"}
+Bash {"command":"set -o pipefail; ls -la /tmp/efg-41399-1798617274293082097/data/rare/input; python3 -I /tmp/agent.587oA7/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-41399-1798617274293082097/data/rare/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"","description":"List input folder and run key search script"}
+Bash {"command":"cat \"$TMPDIR/events.tsv\"; echo; find /tmp/efg-41399-1798617274293082097/data/rare/input -type f | wc -l","description":"Show extracted events and count input files"}
+Bash {"command":"pwd && cp \"$TMPDIR/events.tsv\" ./answer.tsv && wc -l answer.tsv && head -2 answer.tsv | cat -A | cut -c1-120","description":"Write results to answer.tsv in working folder and verify"}

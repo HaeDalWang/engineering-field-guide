@@ -1,0 +1,5 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, 로그 폴더: /tmp/efg-41399-1798617274293082097/data/gitignored/input, 결과: 현재 폴더 answer.tsv"}
+Bash {"command":"set -o pipefail; OUT=\"$TMPDIR/events.tsv\"; python3 -I /tmp/agent.XFHA5C/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-41399-1798617274293082097/data/gitignored/input AKIAIOSFODNN7EXAMPLE > \"$OUT\"; echo \"exit=$?\"; echo \"lines=$(wc -l < \"$OUT\")\"; cat \"$OUT\"","description":"Run key search script over CloudTrail logs"}
+Bash {"command":"python3 -I /tmp/agent.XFHA5C/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-41399-1798617274293082097/data/gitignored/input AKIAIOSFODNN7EXAMPLE > $TMPDIR/events.tsv; echo \"exit=$?\"; wc -l $TMPDIR/events.tsv","description":"Run key search script over CloudTrail logs"}
+Bash {"command":"cat $TMPDIR/events.tsv","description":"Show the matched events"}
+Bash {"command":"cp $TMPDIR/events.tsv /tmp/agent.XFHA5C/answer.tsv && wc -l /tmp/agent.XFHA5C/answer.tsv && cut -f5 /tmp/agent.XFHA5C/answer.tsv | sort | uniq -d | wc -l","description":"Copy results to answer.tsv and check duplicates"}
