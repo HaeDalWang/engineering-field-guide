@@ -64,6 +64,7 @@ fn amount(metric: &str, value: f64, floor: u64) -> String {
         "peak_memory" if value <= floor as f64 => format!("{} 이하", memory(value)),
         "peak_memory" => memory(value),
         "wall" | "cpu" => time(value),
+        "cost_usd" => format!("${value:.4}"),
         _ => number(value),
     }
 }
@@ -75,6 +76,7 @@ fn label(metric: &str) -> String {
         "peak_memory" => "최대 메모리".into(),
         "input_tokens" => "입력 토큰".into(),
         "output_tokens" => "출력 토큰".into(),
+        "cost_usd" => "금액".into(),
         "pass_rate" => "정답률".into(),
         "correct" => "정답 여부".into(),
         reported => format!("`{reported}`"),
@@ -221,6 +223,39 @@ fn results(
     }
 }
 
+/// 환경마다 제목 줄과 측정 표. 메모리를 상한으로만 적은 칸이 있으면 upper_bound를 켠다.
+pub fn environments(
+    definition: &Definition,
+    experiments: &[&Experiment],
+    allowed: &BTreeSet<String>,
+    link_prefix: Option<&str>,
+    upper_bound: &mut bool,
+) -> String {
+    let measured = !stats::paired_metrics(definition).is_empty() || definition.lists("pass_rate");
+    let mut groups: Vec<(String, Vec<&Experiment>)> = Vec::new();
+    for &e in experiments.iter().rev() {
+        let key = environment(e);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, group)) => group.insert(0, e),
+            None => groups.push((key, vec![e])),
+        }
+    }
+    let mut tables = String::new();
+    for (env, group) in &groups {
+        let Some(newest) = group.last() else { continue };
+        let date = newest.started_at.get(..10).unwrap_or_default();
+        let link = link_prefix.map_or(String::new(), |p| {
+            format!(" · [테스트 기록]({p}evidence/{}/report.md)", newest.experiment_id)
+        });
+        let _ = writeln!(tables, "**{env}** · {date}{link}\n");
+        if measured {
+            let full = link_prefix.is_none();
+            results(definition, group, allowed, full, upper_bound, &mut tables);
+        }
+    }
+    tables
+}
+
 /// experiments는 오래된 것부터. link_prefix가 없으면 report.md의 결과 요약이다.
 pub fn summary(
     definition: &Definition,
@@ -252,29 +287,10 @@ pub fn summary(
         out.push_str("없습니다.\n");
     }
 
-    let mut groups: Vec<(String, Vec<&Experiment>)> = Vec::new();
-    for &e in experiments.iter().rev() {
-        let key = environment(e);
-        match groups.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, group)) => group.insert(0, e),
-            None => groups.push((key, vec![e])),
-        }
-    }
     let metrics = stats::paired_metrics(definition);
     let measured = !metrics.is_empty() || definition.lists("pass_rate");
-    let (mut tables, mut upper_bound) = (String::new(), false);
-    for (env, group) in &groups {
-        let Some(newest) = group.last() else { continue };
-        let date = newest.started_at.get(..10).unwrap_or_default();
-        let link = link_prefix.map_or(String::new(), |p| {
-            format!(" · [테스트 기록]({p}evidence/{}/report.md)", newest.experiment_id)
-        });
-        let _ = writeln!(tables, "**{env}** · {date}{link}\n");
-        if measured {
-            let full = link_prefix.is_none();
-            results(definition, group, allowed, full, &mut upper_bound, &mut tables);
-        }
-    }
+    let mut upper_bound = false;
+    let tables = environments(definition, experiments, allowed, link_prefix, &mut upper_bound);
 
     let mut notes: Vec<String> = Vec::new();
     if measured {
@@ -465,7 +481,7 @@ fn reported(experiment: &Experiment, out: &mut String) {
         return;
     }
     let mut head = vec!["방법".to_string()];
-    head.extend(keys.iter().cloned());
+    head.extend(keys.iter().map(|k| if k == "cost_usd" { label(k) } else { k.clone() }));
     let rows: Vec<Vec<String>> = experiment
         .candidates
         .iter()
@@ -478,7 +494,10 @@ fn reported(experiment: &Experiment, out: &mut String) {
                 if values.is_empty() {
                     "-".into()
                 } else if numbers.len() == values.len() {
-                    number(stats::median(numbers))
+                    match key.as_str() {
+                        "cost_usd" => amount(key, stats::median(numbers), 0),
+                        _ => number(stats::median(numbers)),
+                    }
                 } else {
                     let texts: BTreeSet<String> = values.iter().map(|v| v.to_string()).collect();
                     texts.into_iter().collect::<Vec<_>>().join(", ")
