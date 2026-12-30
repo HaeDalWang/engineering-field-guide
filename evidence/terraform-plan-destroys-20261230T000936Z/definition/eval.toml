@@ -1,0 +1,71 @@
+title = "Terraform plan을 적용하면 없어지는 리소스를 전부 찾기"
+limitations = [
+  "내장 리소스 terraform_data로 만든 작은 plan이다. 실제 클라우드 리소스로는 확인하지 않았다.",
+  "만들다 실패해 남은 옛 인스턴스(deposed)가 있는 plan은 시험하지 않았다.",
+  "Terraform 1.14.7이 쓴 JSON이다. 다른 버전과 OpenTofu의 plan은 확인하지 않았다.",
+]
+
+[problem]
+description = "plan을 승인하기 전에, 적용하면 사라지는 리소스의 주소를 빠짐없이 뽑는다."
+scenario = "수십 개가 바뀌는 plan을 검토한다. 화면을 훑으면 교체(replace)로 지워졌다 다시 생기는 리소스를 놓친다."
+goal = "`terraform show -json`이 쓴 plan.json에서 지워지는 리소스 주소를 한 줄에 하나씩 뽑는다."
+success = "주소 목록이 정답과 한 줄도 다르지 않다. 교체로 지워지는 것도 들어 있다."
+failure = "지워지는 리소스가 빠진다. 또는 읽다 만 plan을 받고도 정상 종료한다."
+
+[dataset]
+id = "terraform-plans-v1"
+source = "source/main.tf를 make-plans.sh로 실제 Terraform 1.14.7에 돌려 얻은 plan. 정답은 main.tf에서 step을 바꿀 때 없어지도록 심은 5개이고, Terraform이 plan 끝에 적은 '5 to destroy'와 개수가 같다."
+rights = "직접 만든 자료. 클라우드 계정·사람 정보·경로 없음."
+traits = "plan 4개, 리소스 0~10개. 삭제, 양쪽 순서의 교체, for_each 항목 제거, 모듈 제거, forget(상태에서만 빼기)이 섞여 있다."
+generate = 'cp -R data/. "$OUT"'
+sha256 = "960eb9957260d6c429dcbe4176f5c5dfc419ffd1d9b8f4af97767cbce3ef4b5d"
+
+[protocol]
+trials = 3
+
+[[metrics]]
+name = "correct"
+why = "하나라도 빠지면 그 리소스가 지워진다. plan 파일은 작아서 속도는 의미가 없어 재지 않는다."
+
+[[cases]]
+id = "mixed"
+about = "삭제와 교체, 모듈 제거가 섞인 plan"
+
+[[cases]]
+id = "nothing-deleted"
+about = "새로 만들기만 하는 plan"
+
+[[cases]]
+id = "no-resources"
+about = "리소스가 하나도 없는 plan"
+
+[[cases]]
+id = "cut-file"
+about = "저장하다 끊긴 plan"
+expect = "error"
+
+[[candidates]]
+id = "text-grep"
+about = "사람이 읽는 출력에서 'will be destroyed'를 찾는다"
+tools = { grep = "grep --version" }
+run = '''
+grep 'will be destroyed' "$INPUT/plan.txt" | awk '{print $2}' | sort
+'''
+
+[[candidates]]
+id = "only-delete"
+about = "동작이 정확히 delete 하나인 것만 고른다"
+tools = { jq = "jq --version" }
+run = '''
+set -o pipefail
+jq -r '(.resource_changes // [])[] | select(.change.actions == ["delete"]) | .address' "$INPUT/plan.json" | sort
+'''
+
+[[candidates]]
+id = "contains-delete"
+about = "동작 목록에 delete가 들어 있으면 고른다. 교체는 delete와 create가 함께 있다"
+tools = { jq = "jq --version" }
+run = '''
+set -o pipefail
+jq -r '(.resource_changes // [])[] | select(.change.actions | index("delete")) | .address' "$INPUT/plan.json" | sort
+'''

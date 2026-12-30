@@ -1,0 +1,43 @@
+"""CloudTrail 로그 폴더에서 액세스 키 하나가 한 일을 시간순으로 뽑는다. 사용법: find_key.py 폴더 키
+
+읽지 못한 파일이 있거나 로그가 하나도 없으면, 읽은 것까지 적고 실패(종료 코드 1)로 끝난다.
+"""
+
+import gzip
+import json
+import pathlib
+import sys
+import zlib
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+
+FIELDS = ("eventTime", "eventSource", "eventName", "sourceIPAddress", "eventID")
+
+
+def find(path, key):
+    try:
+        with gzip.open(path) as f:
+            records = json.load(f).get("Records", [])
+    except (OSError, EOFError, ValueError, zlib.error) as error:
+        return [], f"{path}: {error}"
+    mine = [e for e in records if (e.get("userIdentity") or {}).get("accessKeyId") == key]
+    return ["\t".join(e.get(k) or "" for k in FIELDS) for e in mine], None
+
+
+if __name__ == "__main__":
+    folder, key = sys.argv[1:]
+    paths = list(pathlib.Path(folder).rglob("*.json.gz"))
+    try:
+        run = partial(ProcessPoolExecutor().map, chunksize=32)
+    except OSError:  # 샌드박스 안에서는 프로세스 풀을 못 만들 수 있다. 그때는 하나씩 읽는다.
+        run = map
+    lines, unread = set(), []
+    for found, error in run(find, paths, [key] * len(paths)):
+        lines.update(found)
+        if error:
+            unread.append(error)
+    sys.stdout.writelines(line + "\n" for line in sorted(lines))
+    if not paths:
+        sys.exit(f"로그 파일(*.json.gz)이 하나도 없다: {folder}")
+    if unread:
+        sys.exit("읽지 못한 파일이 있어 목록이 완전하지 않다.\n" + "\n".join(unread))
