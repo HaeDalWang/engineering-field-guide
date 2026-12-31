@@ -1,6 +1,6 @@
 title = "cloudtrail-temporary-keys 스킬을 주면 AI 에이전트가 더 잘하는지 비교하기"
 limitations = [
-  "모델 하나(Claude Haiku 5.5)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
+  "모델 하나(Claude Sonnet 5.6)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
   "계정 하나의 로그만 있습니다. 다른 계정의 역할을 맡는 경우는 넣지 않았습니다.",
   "STS의 AssumeRole, GetSessionToken, GetFederationToken으로 받은 임시 키만 있습니다. EC2 인스턴스 역할처럼 서비스가 대신 받는 키는 넣지 않았습니다.",
   "에이전트 3개를 동시에 실행합니다. 시간에는 API 응답이 느려지는 영향도 섞일 수 있습니다.",
@@ -33,7 +33,7 @@ pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
 
 [env]
 KEY = "AKIAIOSFODNN7EXAMPLE"
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-6"
 
 [[metrics]]
 name = "pass_rate"
@@ -72,12 +72,12 @@ compare = "lines"
 
 [[candidates]]
 id = "without-skill"
-about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
+about = "Claude Sonnet 5.6에 스킬 없이 맡깁니다."
 tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh without-skill"
 
 [[candidates]]
 id = "with-skill"
-about = "Claude Haiku 5.5에 `cloudtrail-temporary-keys` 스킬을 주고 맡깁니다."
+about = "Claude Sonnet 5.6에 `cloudtrail-temporary-keys` 스킬을 주고 맡깁니다."
 tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh with-skill"
