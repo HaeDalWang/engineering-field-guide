@@ -23,9 +23,9 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 - 이 키로 새로 만든 키의 활동은 한 번에 나오지 않습니다. 결과에서 임시 키를 발급받거나(`AssumeRole` 등) 새 액세스 키를 만든(`CreateAccessKey`) 이벤트를 찾아, 새 키마다 스크립트를 다시 실행해야 합니다. 스킬에 그 방법이 적혀 있지만 에이전트가 끝까지 따라가는지는 테스트하지 않았습니다. 발급받은 키까지 한 번에 찾으려면 [임시 키 추적 스킬](cloudtrail-temporary-keys.md)을 쓰세요.
 - 결과가 0건이어도 키를 쓰지 않았다는 뜻은 아닙니다. 내려받지 않은 계정, 리전, 날짜가 있을 수 있습니다. 또 [AWS 문서](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html)에 따르면 이벤트에 액세스 키 ID(`accessKeyId`)가 없거나 비어 있을 수 있습니다.
 - 직접 만든 가짜 로그로 테스트했습니다. 실제 로그는 이벤트가 더 크고 종류도 많습니다.
-- 모델 하나(Claude Haiku 5.5), 문제 하나로만 테스트했습니다. 더 큰 모델에서는 차이가 줄어들 수 있습니다.
-- 매번 모두 맞히는 것은 아닙니다. 스크립트를 마지막으로 고치기 전에 한 [테스트](../../evidence/skill-cloudtrail-key-activity-20261230T074131Z/report.md)에서는 스킬이 있는 쪽과 없는 쪽 모두 15번 중 14번만 맞혔습니다. 틀린 두 번은 결과 파일이 정해진 위치에 없었습니다.
-- 2026-12-31에 테스트 환경을 고치고 다시 측정했습니다. 이전에는 여러 명령을 이어 쓴 평범한 셸 명령도 자주 거절되었습니다. 이 때문에 스크립트를 직접 짜야 하는 스킬 없는 쪽의 시간이 더 늘었습니다. 그래서 처음 공개한 [테스트 기록](../../evidence/skill-cloudtrail-key-activity-20261230T080111Z/report.md)의 차이(53.60초와 14.27초)는 지금 표의 차이보다 큽니다.
+- 문제 하나를 Claude Sonnet 5.6으로만 측정했습니다. 다른 모델에서는 결과가 다를 수 있습니다.
+- 매번 모두 맞히는 것은 아닙니다. 스크립트를 마지막으로 고치기 전에 Claude Haiku 5.5로 한 [테스트](../../evidence/skill-cloudtrail-key-activity-20261230T074131Z/report.md)에서는 스킬이 있는 쪽과 없는 쪽 모두 15번 중 14번만 맞혔습니다. 틀린 두 번은 결과 파일이 정해진 위치에 없었습니다.
+- 2026-12-31에 두 가지를 바꾸고 다시 측정했습니다. 먼저 테스트 환경을 고쳤습니다. 이전에는 여러 명령을 이어 쓴 평범한 셸 실행도 자주 거절되었습니다. 이 때문에 스크립트를 직접 짜야 하는 스킬 없는 쪽의 시간이 더 길어졌습니다. 그다음 비교에 쓰는 모델을 Claude Haiku 5.5에서 Claude Sonnet 5.6으로 바꿨습니다. 작은 모델에서 스킬이 앞선 결과만으로는 부족하다고 판단했기 때문입니다. 그래서 처음 공개한 [테스트 기록](../../evidence/skill-cloudtrail-key-activity-20261230T080111Z/report.md)의 차이(스킬 없음 53.60초, 스킬 있음 14.27초)는 지금 표의 차이보다 큽니다. 환경만 고치고 Haiku 5.5로 측정한 [기록](../../evidence/skill-cloudtrail-key-activity-20261231T023620Z/report.md)에서는 각각 36.11초와 11.62초였습니다.
 - Claude Code가 아닌 다른 에이전트로는 테스트하지 않았습니다.
 
 ## 테스트 결과
@@ -45,21 +45,21 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 
 ### 통과한 방법
 
-- `without-skill`: Claude Haiku 5.5에 스킬 없이 맡깁니다.
-- `with-skill`: Claude Haiku 5.5에 `cloudtrail-key-activity` 스킬을 주고 맡깁니다.
+- `without-skill`: Claude Sonnet 5.6에 스킬 없이 맡깁니다.
+- `with-skill`: Claude Sonnet 5.6에 `cloudtrail-key-activity` 스킬을 주고 맡깁니다.
 
 ### 측정 결과
 
 정답은 전체 실행 중 정답이 나온 횟수입니다. 나머지 숫자는 모든 방법이 정답을 맞힌 실행끼리만 비교한 중앙값입니다. 굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01). 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
 
-**Debian GNU/Linux 13 · AMD Ryzen 7 H 255 w/ Radeon 780M Graphics** · 2026-12-31 · [테스트 기록](../../evidence/skill-cloudtrail-key-activity-20261231T023620Z/report.md)
+**Debian GNU/Linux 13 · AMD Ryzen 7 H 255 w/ Radeon 780M Graphics** · 2026-12-31 · [테스트 기록](../../evidence/skill-cloudtrail-key-activity-20261231T080522Z/report.md)
 
 | 방법 | 정답 | 시간 | 금액 | 입력 토큰 | 출력 토큰 |
 | --- | --- | --- | --- | --- | --- |
-| `without-skill` | 15번 중 15번 | 36.11초 | $0.0086 | 191,800 | 7,551 |
-| `with-skill` | 15번 중 15번 | **11.62초** | **$0.0030** | **70,373** | **2,010** |
+| `without-skill` | 15번 중 15번 | 34.19초 | $0.1039 | 132,012 | 4,644 |
+| `with-skill` | 15번 중 15번 | **20.75초** | **$0.0673** | **89,003** | **2,456** |
 
 ### AI 에이전트와 비교
 
-정답 횟수는 뒤지지 않았고, 이 스킬을 준 에이전트가 시간을 67%, 금액을 65% 줄였습니다.
+정답 횟수는 뒤지지 않았고, 이 스킬을 준 에이전트가 시간을 39%, 금액을 35% 줄였습니다.
 <!-- /efg -->
