@@ -21,7 +21,7 @@ If the server stores at least one record of a chunk, these versions treat the wh
 
 - No error in the log does not mean that nothing was lost.
 - To see the reasons now, set `Log_Level debug` for a short time: the start of the response (about 4 KB) is printed after `Elasticsearch response`. Look there for items whose `status` is 400 or higher, except 409. The rest is cut, so do not give a count.
-- To stop the loss, upgrade to 5.1.2 or later.
+- Upgrade to 5.1.2 or later: rejected records are then retried and logged. The upgrade does not make the server accept them: records with a mapping error are still dropped after the last retry, so the mapping or the field must be fixed too.
 
 ## Limits to tell the user
 
