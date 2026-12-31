@@ -3,7 +3,7 @@ limitations = [
   "모델 하나(Claude Haiku 5.5)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
   "계정 하나의 로그만 있습니다. 다른 계정의 역할을 맡는 경우는 넣지 않았습니다.",
   "STS의 AssumeRole, GetSessionToken, GetFederationToken으로 받은 임시 키만 있습니다. EC2 인스턴스 역할처럼 서비스가 대신 받는 키는 넣지 않았습니다.",
-  "에이전트 6개를 동시에 실행합니다. 시간에는 API 응답이 느려지는 영향도 섞일 수 있습니다.",
+  "에이전트 3개를 동시에 실행합니다. 시간에는 API 응답이 느려지는 영향도 섞일 수 있습니다.",
   "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
   "입력 토큰에는 캐시에서 읽은 토큰도 들어 있어서 요금과 비례하지 않습니다.",
 ]
@@ -26,7 +26,7 @@ sha256 = "4248544069a5b69dfd3202f945031b7a144f5743dae47f13357f4ce97d404dce"
 
 [protocol]
 trials = 5
-jobs = 6
+jobs = 3
 timeout_seconds = 300
 min_pass_rate = 0.8
 pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]

@@ -28,7 +28,7 @@ sha256 = "f2fff178fbe17901b73324519cf1ac6fd7f210347ce6758ede456a3efcf17907"
 
 [protocol]
 trials = 5
-jobs = 6
+jobs = 3
 timeout_seconds = 300
 min_pass_rate = 0.8
 pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
