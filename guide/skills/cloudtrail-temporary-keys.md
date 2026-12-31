@@ -22,7 +22,7 @@ Claude Code 기준입니다. `python3`만 있으면 되고 추가 라이브러�
 - 실패한 요청도 결과에 포함합니다. 같은 `eventID`는 한 번만 출력합니다.
 - 깨진 파일, 권한이 없는 폴더, 심볼릭 링크로 연결된 폴더, 다른 형식의 파일처럼 읽지 못한 항목이 있으면 이름을 알리고 exit code 1로 종료합니다. `.git`, `.gitignore`, `.DS_Store`와 다이제스트 파일은 알리지 않고 건너뜁니다.
 - 키 ID만으로 뒤를 이을 수 없는 요청이 성공하면, 모은 목록은 출력하되 해당 API 이름과 횟수를 알리고 exit code 1로 종료합니다. 전체 목록은 [trace_key.py](../../skills/cloudtrail-temporary-keys/trace_key.py)의 `UNFOLLOWABLE`에 있으며, 아래 유형이 포함됩니다.
-  - 콘솔 로그인(`GetSigninToken`, `CreateOAuth2Token`)
+  - 콘솔 로그인(`GetSigninToken`)
   - 로그인 수단 생성(`CreateLoginProfile` 등)
   - 서버나 함수에서 역할을 사용하게 되는 요청(`RunInstances`, `CreateFunction`, 요청에 역할이 적힌 경우 등)
   - 역할의 신뢰 정책 변경
@@ -39,7 +39,7 @@ Claude Code 기준입니다. `python3`만 있으면 되고 추가 라이브러�
 ### 따라가지 못하는 것
 
 - 서비스가 대신 받는 키(EC2 인스턴스 역할, Lambda 실행 역할 등)로 한 일은 목록에 없습니다. 그런 키로 이어질 수 있는 요청을 알려 줄 뿐, 역할이 실제로 붙었는지는 확인하지 않습니다. 그래서 역할 없이 만든 서버의 `RunInstances`도 알립니다.
-- 콘솔 세션과 `aws login`으로 받은 키는 따라가지 못할 수 있습니다. AWS 문서의 [`CreateOAuth2Token` 예시](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)에는 새 키 ID가 없습니다.
+- 콘솔 세션과 `aws login`으로 받은 키는 따라가지 못합니다. AWS 문서의 [`CreateOAuth2Token` 예시](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)에는 요청한 키 ID도 새 키 ID도 없습니다. 이런 이벤트가 로그에 있어도 유출된 키와 이을 수 없어서 알리지 못합니다.
 - 알리는 API 목록은 직접 고른 것이라 빠진 경로가 있을 수 있습니다. exit code 0이어도 목록이 완전하다는 증명은 아닙니다. 예를 들어 버킷 정책이나 리소스 정책을 바꿔 다른 계정에 권한을 주는 요청은 알리지 않습니다.
 - 유출된 키의 계정 로그 없이 역할 쪽 계정의 로그만 있으면 두 키를 이을 수 없습니다. AWS 문서의 [예시](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)처럼 역할 쪽 계정의 `AssumeRole` 이벤트에는 호출한 키 ID가 없습니다. 두 계정의 로그를 한 폴더에 함께 두어야 합니다.
 - 결과가 0건이어도 키를 쓰지 않았다는 뜻은 아닙니다. 다운로드하지 않은 계정, 리전, 날짜가 있을 수 있습니다. 또한 [AWS 문서](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html)에 따르면 이벤트에 액세스 키 ID(`accessKeyId`)가 없거나 비어 있을 수 있습니다.

@@ -87,7 +87,7 @@ fn says_so_when_the_new_key_is_unknown() {
         "GetDelegatedAccessToken",
         "GetWebIdentityToken",
         "CreateAccessKey",
-        "CreateOAuth2Token",
+        "GetSigninToken",
         "RunInstances",
         "CreateFunction20150331",
     ];
