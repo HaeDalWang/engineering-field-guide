@@ -48,12 +48,39 @@ fn counts_rejected_records_in_real_logs() {
 fn does_not_say_zero_when_es_loses_records_silently() {
     let log = real("es-4.2.0");
     assert!(!log.contains("cannot be retried") && !log.contains("error"));
-    for (name, text) in [("es", log.clone()), ("no-version", log.replace("Fluent Bit v4.2.0", ""))]
-    {
+    // 시작 부분이 없거나 info를 끈 로그에는 es를 쓴다는 줄이 없다.
+    let quiet = "[2026/12/31 05:44:59.700000000] [ warn] [input:tail:tail.0] error reading file\n";
+    for (name, text) in [
+        ("es", log.clone()),
+        ("no-version", log.replace("Fluent Bit v4.2.0", "")),
+        ("no-start", quiet.into()),
+        ("warn-level", format!("Fluent Bit v4.2.0\n{quiet}")),
+    ] {
         let (code, list, error) = run(name, &text);
         assert_eq!((code, list.as_str()), (1, ""), "{name}: {error}");
         assert!(error.contains("`es`"), "{name}: {error}");
     }
+}
+
+/// 4.2.0은 201과 409가 섞인 응답도 실패로 보고, 재시도가 끝나면 포기했다고 찍는다. 이때 버려진 로그는 없다.
+#[test]
+fn counts_nothing_when_every_record_was_stored() {
+    let stamp = "[2026/12/31 05:44:59.700000000]";
+    let engine = "task_id=0, input=tail.0 > output=opensearch.0";
+    let body = |a: i32, b: i32| {
+        let item = |status| format!(r#"{{"create":{{"_index":"i","_id":"x","status":{status}}}}}"#);
+        format!(r#"{{"took":1,"errors":true,"items":[{},{}]}}"#, item(a), item(b))
+    };
+    let first = body(201, 429);
+    let last = body(409, 201);
+    let log = format!(
+        "Fluent Bit v4.2.0\n\
+         {first}{stamp} [ warn] [engine] failed to flush chunk '1-1.flb', retry in 6 seconds: {engine} (out_id=0)\n\
+         {last}{stamp} [error] [engine] chunk '1-1.flb' cannot be retried: {engine}\n"
+    );
+    let (code, list, error) = run("all-stored", &log);
+    assert_eq!((code, list.as_str()), (0, ""), "{error}");
+    assert!(error.contains("`es` 출력도 있는지"), "{error}");
 }
 
 #[test]

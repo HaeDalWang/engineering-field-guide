@@ -17,7 +17,7 @@ Columns: index, error type, field (`-` if the error names none), count. It count
 
 ## `es` output on Fluent Bit 3.1.7 to 5.1.1 loses records silently
 
-If the server stores at least one record of a chunk, these versions treat the whole chunk as stored: the rejected rest is dropped with no retry, no `cannot be retried` line and no `Trace_Error` output. The script exits 1 for such a log. Tell the user:
+If the server stores at least one record of a chunk, these versions treat the whole chunk as stored: the rejected rest is dropped with no retry, no `cannot be retried` line and no `Trace_Error` output. The script exits 1 when the log shows an `es` output, and when it finds nothing lost but the log does not show which output is used. The plugin is named only at startup, so a log without its beginning may not show it; then the script prints a `주의:` line: check the Fluent Bit configuration for `Name es`. If it is there, tell the user:
 
 - No error in the log does not mean that nothing was lost.
 - To see the reasons now, set `Log_Level debug` for a short time: the start of the response (about 4 KB) is printed after `Elasticsearch response`. Look there for items whose `status` is 400 or higher, except 409. The rest is cut, so do not give a count.

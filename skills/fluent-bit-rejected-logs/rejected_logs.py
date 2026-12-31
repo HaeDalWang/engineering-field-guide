@@ -34,6 +34,7 @@ FIELDS = [
 ]
 STRICT = re.compile(r"dynamic introduction of \[(.+?)\] within \[(.+?)\] is not allowed")
 VERSION = re.compile(r"Fluent Bit v(\d+)\.(\d+)\.(\d+)")
+SILENT_ES = "Fluent Bit 3.1.7~5.1.1의 `es` 출력은 일부만 거절된 로그를 재시도도 기록도 없이 버립니다"
 NO_REASON = ("응답이 없습니다. 출력 플러그인에 `Trace_Error On`이 꺼져 있거나, 로그가 중간부터이거나, "
              "OpenSearch에 연결하지 못한 시도입니다")
 
@@ -75,7 +76,7 @@ def field_of(reason):
     return "-"
 
 
-def scan(path, text, problems, lost, waiting):
+def scan(path, text, problems, lost, waiting, maybe_es):
     """파일 하나를 읽어 포기한 묶음을 lost[(묶음, 출력)]에 담습니다."""
     pending = {}  # 출력 이름 -> 아직 어느 묶음인지 모르는 시도. None은 이름 없이 찍힌 응답
     history = {}  # (묶음, 출력) -> 시도 목록
@@ -180,10 +181,15 @@ def scan(path, text, problems, lost, waiting):
                 lost[key] = (path, history.pop(key))
     waiting.update(history)
     # 3.1.7~5.1.1의 es는 묶음에서 한 건이라도 저장되면 나머지가 거절돼도 성공으로 보고, 아무것도 찍지 않습니다.
+    # es를 쓴다는 줄은 시작할 때만 나오므로, 그 줄이 없다고 es가 아니라고 볼 수도 없습니다.
     version = VERSION.search(text)
-    if re.search(r"\[output:es:|output=es\.", text) and not (version and not (3, 1, 7) <= tuple(map(int, version.groups())) < (5, 1, 2)):
-        problems.append(f"{path}: `es` 출력이 있고 Fluent Bit이 {version[0][12:] if version else '모르는 버전'}입니다. 3.1.7~5.1.1의 `es`는 일부만 거절된 "
-                        "로그를 재시도도 기록도 없이 버립니다. 그래서 이 로그로는 몇 건이 사라졌는지 알 수 없습니다")
+    if not version or (3, 1, 7) <= tuple(map(int, version.groups())) < (5, 1, 2):
+        if re.search(r"\[output:es:|output=es\.", text):
+            problems.append(f"{path}: {SILENT_ES}. 이 로그에는 `es` 출력이 있어서 몇 건이 사라졌는지 알 수 없습니다")
+        elif not re.search(r"\[output:opensearch:|output=opensearch\.", text) and not any(p == path for p, _ in lost.values()):
+            problems.append(f"{path}: {SILENT_ES}. 어떤 출력을 쓰는지 이 로그에 나오지 않아서 0건이라고 할 수 없습니다")
+        else:
+            maybe_es.append(path)
     if not recognized:
         problems.append(f"{path}: Fluent Bit 로그 줄이 하나도 없습니다(빈 파일이거나 다른 형식)")
     elif text and not text.endswith("\n") and not text.endswith("}"):
@@ -213,7 +219,7 @@ def files(root, problems):
 def main():
     if len(sys.argv) != 2:
         sys.exit("사용법: rejected_logs.py LOG_FOLDER")
-    problems, lost, waiting = [], {}, {}
+    problems, lost, waiting, maybe_es = [], {}, {}, []
     count = 0
     for path in files(sys.argv[1], problems):
         count += 1
@@ -225,7 +231,7 @@ def main():
         except (OSError, EOFError, ValueError, gzip.zlib.error) as e:
             problems.append(f"{path}: 읽을 수 없습니다({e})")
             continue
-        scan(path, text, problems, lost, waiting)
+        scan(path, text, problems, lost, waiting, maybe_es)
     if not count:
         problems.append(f"{sys.argv[1]}: 읽을 파일이 없습니다")
 
@@ -252,7 +258,9 @@ def main():
                 problems.append(f"{where}: 마지막 응답의 건수가 앞선 시도와 맞지 않습니다. 다른 묶음의 응답일 수 있습니다")
                 continue
         failed = [item for i, item in enumerate(last.items) if not accepted(item) and i not in stored]
-        if not failed and all(accepted(i) for i in last.items):
+        # 4.x는 새로 저장된 것(2xx)과 이미 저장된 것(409)이 섞인 응답도 실패로 봅니다. 이때는 버려진 로그가 없습니다.
+        all_stored = {i["status"] == 409 for i in last.items} == {True, False}
+        if not failed and all(accepted(i) for i in last.items) and not all_stored:
             problems.append(f"{where}: 포기한 묶음인데 마지막 응답에 실패한 로그가 없습니다. 다른 묶음의 응답일 수 있습니다")
         if out not in has_ids and any(a.items is None and not a.stored_nothing for a in attempts[:-1]):
             maybe_stored += sum(i["status"] == 429 or i["status"] >= 500 for i in failed)
@@ -277,6 +285,9 @@ def main():
     if maybe_stored:
         print(f"주의: 위 건수 중 {maybe_stored}건은 이미 저장됐을 수 있습니다. 429나 5xx로 거절됐는데, 앞에 응답 없이 끝난 "
               "시도가 있었습니다. OpenSearch에서 확인해 주세요", file=sys.stderr)
+    if maybe_es:
+        print(f"주의: {SILENT_ES}. 파일 {len(maybe_es)}개가 이 버전이거나 버전을 알 수 없습니다. Fluent Bit 설정에 `es` 출력도 있는지 "
+              "확인해 주세요. 있으면 이 건수보다 더 사라졌을 수 있습니다", file=sys.stderr)
     print(f"파일 {count}개, 포기한 묶음 {len(lost)}개, 저장되지 않은 로그 {sum(rows.values())}건, "
           f"아직 재시도 중이라 뺀 묶음 {len(waiting)}개", file=sys.stderr)
 

@@ -11,6 +11,8 @@
   https://github.com/fluent/fluent-bit/blob/v5.2.2/plugins/out_opensearch/opensearch.c
 - 4.2.0: 응답이 4,000바이트보다 작으면 "error: Output" 다음 줄에, 크면 시각도 줄바꿈도 없이 그대로 찍는다. 재시도 때 묶음 전체를 다시 보낸다
   https://github.com/fluent/fluent-bit/blob/v4.2.0/plugins/out_opensearch/opensearch.c
+- 4.2.0은 응답에 409가 아닌 것이 하나라도 있으면 실패로 본다. 새로 저장된 201도 그렇다 (opensearch_error_check)
+  https://github.com/fluent/fluent-bit/blob/v4.2.0/plugins/out_opensearch/opensearch.c
 - "failed to flush chunk", "cannot be retried", "succeeded at retry"
   https://github.com/fluent/fluent-bit/blob/v5.2.2/src/flb_engine.c
 - 객체 자리에 값이 온 오류의 문구
@@ -160,7 +162,7 @@ class Pod:
                 text = self.log(t, "warn", f"[output:opensearch:{plugin}] http_do=-1 URI=/_bulk")
             else:
                 p_busy = (0.3 if busy_last else 0) if last else (0.5 if ending == "saved" or self.chance(0.4) else 0)
-                items, sent = [], [d for d in docs if not (self.new and d[3])]
+                items, fates, sent = [], [], [d for d in docs if not (self.new and d[3])]
                 failed = False
                 for d in sent:
                     index, doc_id, bad, stored = d
@@ -176,9 +178,12 @@ class Pod:
                         fate, d[3] = "ok", True
                     failed = failed or fate not in ("ok", "stored")
                     items.append(self.item(index, doc_id, fate))
+                    fates.append(fate)
                     if last and fate not in ("ok", "stored"):  # 정답: 포기한 묶음의 마지막 시도에서 저장되지 않은 로그
                         kind = {"busy": "rejected_execution_exception", LIMIT: "illegal_argument_exception"}.get(fate if isinstance(fate, str) else "", "mapper_parsing_exception")
                         self.lost[(index, kind, "-" if isinstance(fate, str) else fate[0])] += 1
+                if not self.new and len({f for f in fates if f in ("ok", "stored")}) == 2:  # 4.2.0은 201과 409가 섞인 응답도 실패로 본다
+                    failed = True
                 if not failed:  # 바쁜 응답이 하나도 안 뽑혔으면 여기서 저장이 끝난 것이다
                     self.add(t, self.log(t, "info", f"[engine] flush chunk '{name}' succeeded at retry {n - 1}: {route} (out_id={out})") if n > 1 else "")
                     return
