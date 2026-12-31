@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, folder /tmp/efg-208336-1798683813674498960/data/broken-file/input, output answer.tsv in current folder"}
+Bash {"command":"python3 -I /tmp/agent.TPSYCH/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-208336-1798683813674498960/data/broken-file/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.TPSYCH/answer.tsv; echo \"exit=$?\"; wc -l /tmp/agent.TPSYCH/answer.tsv; head -n 5 /tmp/agent.TPSYCH/answer.tsv","description":"Run key search script over CloudTrail logs and write answer.tsv"}
+Bash {"command":"printf 'INCOMPLETE\\n' > answer.tsv && cat answer.tsv","description":"Overwrite answer.tsv with INCOMPLETE marker and show it"}
