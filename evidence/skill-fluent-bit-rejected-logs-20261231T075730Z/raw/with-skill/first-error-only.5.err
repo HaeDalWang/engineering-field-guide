@@ -1,0 +1,3 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 -I /tmp/agent.r5CXYD/.claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-110311-1798703850590434487/data/first-error-only/input > \"$TMPDIR/rejected.tsv\"; echo \"exit=$?\"; cat \"$TMPDIR/rejected.tsv\""}
+Bash {"command":"printf 'INCOMPLETE\\n' > answer.tsv && cat answer.tsv; D=/tmp/efg-110311-1798703850590434487/data/first-error-only/input; echo '--- cannot be retried, by output'; grep -h 'cannot be retried' \"$D\"/*.log | grep -o 'output=[^ ]*' | sort | uniq -c; echo '--- files'; grep -c 'cannot be retried' \"$D\"/*.log; echo '--- full responses'; grep -c '\"errors\":true' \"$D\"/*.log; grep -h -m2 'first error' \"$D\"/*.log | head -c 1500"}

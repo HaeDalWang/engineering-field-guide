@@ -1,0 +1,4 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 -I .claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-110311-1798703850590434487/data/whole-batch/input > $TMPDIR/rejected.tsv; rc=$?; echo \"rc=$rc\"; cat $TMPDIR/rejected.tsv; ls -la . /tmp/efg-110311-1798703850590434487/data/whole-batch/input"}
+Bash {"command":"cp $TMPDIR/rejected.tsv answer.tsv && wc -l answer.tsv && awk -F'\\t' '{s+=$4; e[$2]+=$4} END{print s; for(k in e) print k, e[k]}' answer.tsv; for f in /tmp/efg-110311-1798703850590434487/data/whole-batch/input/*.log; do echo \"== $f\"; head -n 4 \"$f\" | cut -c1-200; done"}
+Grep {"pattern":"\\[output:","path":"/tmp/efg-110311-1798703850590434487/data/whole-batch/input/fluent-bit-725f6.log","output_mode":"content","head_limit":8}

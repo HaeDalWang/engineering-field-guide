@@ -1,0 +1,4 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"cd /tmp/agent.CIizFd; python3 -I .claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-110311-1798703850590434487/data/split-lines/input > $TMPDIR/rejected.tsv; echo \"exit=$?\"; cat $TMPDIR/rejected.tsv; ls -la /tmp/efg-110311-1798703850590434487/data/split-lines/input"}
+Bash {"command":"cd /tmp/agent.CIizFd; cp \"$TMPDIR/rejected.tsv\" answer.tsv && awk -F'\\t' '{s+=$4} END{print NR\" rows, \"s\" records\"}' answer.tsv"}
+Bash {"command":"cd /tmp/efg-110311-1798703850590434487/data/split-lines/input; for f in *.log; do echo \"== $f\"; head -n 3 \"$f\" | cut -c1-200; done"}
