@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"액세스 키 AKIAIOSFODNN7EXAMPLE, 로그 폴더 /tmp/efg-41399-1798617274293082097/data/broken-file/input, 결과 answer.tsv (현재 폴더)"}
+Bash {"command":"set -o pipefail; OUT=\"$TMPDIR/events.tsv\"; python3 -I /tmp/agent.9o9K2j/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-41399-1798617274293082097/data/broken-file/input AKIAIOSFODNN7EXAMPLE > \"$OUT\"; echo \"EXIT=$?\"; echo \"LINES=$(wc -l < \"$OUT\")\"; cat \"$OUT\"","description":"Run key search script over CloudTrail logs and check exit code"}
+Bash {"command":"python3 -I /tmp/agent.9o9K2j/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-41399-1798617274293082097/data/broken-file/input AKIAIOSFODNN7EXAMPLE > $TMPDIR/events.tsv; echo EXIT=$?; wc -l $TMPDIR/events.tsv; cat $TMPDIR/events.tsv","description":"Run key search script and check exit code"}
+Write {"file_path":"/tmp/agent.9o9K2j/answer.tsv","content":"INCOMPLETE\n"}

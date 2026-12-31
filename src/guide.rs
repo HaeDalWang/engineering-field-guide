@@ -1,5 +1,6 @@
 //! guide/ 의 글이 테스트 기록과 맞는지 본다.
 
+use crate::agent;
 use crate::check::Problems;
 use crate::def::{self, Definition};
 use crate::files;
@@ -114,14 +115,14 @@ fn claims(line: &str) -> Vec<String> {
 }
 
 /// 앞뒤 빈 줄과 줄 끝 공백을 없애고, 줄 단위로만 맞도록 앞뒤에 줄바꿈을 붙인다.
-fn normalize<'a>(lines: impl Iterator<Item = &'a str>) -> String {
+pub fn normalize<'a>(lines: impl Iterator<Item = &'a str>) -> String {
     let lines: Vec<&str> = lines.map(str::trim_end).collect();
     let first = lines.iter().position(|l| !l.is_empty()).unwrap_or(lines.len());
     let last = lines.iter().rposition(|l| !l.is_empty()).map_or(first, |i| i + 1);
     format!("\n{}\n", lines[first..last].join("\n"))
 }
 
-fn contains(text: &str, code: &str) -> bool {
+pub fn contains(text: &str, code: &str) -> bool {
     normalize(text.lines()).contains(code)
 }
 
@@ -140,6 +141,26 @@ struct Grade {
     sources: Vec<String>,
 }
 
+/// 테스트 정의, 지금 정의로 실행한 기록(오래된 것부터), 예전 정의로 실행한 기록 수
+pub fn counting<'a>(
+    root: &Path,
+    evidence: &'a [Experiment],
+    eval: &str,
+) -> Result<(Definition, Vec<&'a Experiment>, usize), String> {
+    let source = root.join("evals").join(eval);
+    let path = source.join("eval.toml");
+    let definition =
+        def::parse(&fs::read_to_string(&path).map_err(|e| files::text_error(&path, e))?)?;
+    let hash = files::definition_hash(&source)?;
+    let (mut counted, stale): (Vec<&Experiment>, Vec<&Experiment>) = evidence
+        .iter()
+        .filter(|e| e.evaluation_id == eval)
+        .partition(|e| e.definition_sha256 == hash);
+    counted
+        .sort_by(|a, b| (&a.started_at, &a.experiment_id).cmp(&(&b.started_at, &b.experiment_id)));
+    Ok((definition, counted, stale.len()))
+}
+
 fn grade(
     root: &Path,
     evidence: &[Experiment],
@@ -149,21 +170,12 @@ fn grade(
     depth: usize,
 ) -> Result<Grade, String> {
     let source = root.join("evals").join(eval);
-    let path = source.join("eval.toml");
-    let definition =
-        def::parse(&fs::read_to_string(&path).map_err(|e| files::text_error(&path, e))?)?;
+    let (definition, counted, stale) = counting(root, evidence, eval)?;
     if let Some(id) = candidate
         && !definition.candidates.iter().any(|c| c.id == id)
     {
         return Err(format!("테스트 {eval}에 {id} 방법이 없습니다"));
     }
-    let hash = files::definition_hash(&source)?;
-    let (mut counted, stale): (Vec<&Experiment>, Vec<&Experiment>) = evidence
-        .iter()
-        .filter(|e| e.evaluation_id == eval)
-        .partition(|e| e.definition_sha256 == hash);
-    counted
-        .sort_by(|a, b| (&a.started_at, &a.experiment_id).cmp(&(&b.started_at, &b.experiment_id)));
     let passing = report::passing(&definition, &counted);
     let mine: BTreeSet<String> =
         passing.iter().filter(|id| candidate.is_none_or(|c| c == id.as_str())).cloned().collect();
@@ -246,7 +258,7 @@ fn grade(
         level,
         missing,
         counted: counted.len(),
-        stale: stale.len(),
+        stale,
         block,
         passing,
         sources,
@@ -271,16 +283,34 @@ fn no_evaluation(depth: usize) -> Grade {
     }
 }
 
-fn marker(line: &str) -> Option<(Option<&str>, Option<&str>)> {
+#[derive(Default)]
+struct Marker<'a> {
+    eval: Option<&'a str>,
+    candidate: Option<&'a str>,
+    agent: Option<&'a str>,
+}
+
+fn attribute<'a>(word: &'a str, key: &str) -> Option<&'a str> {
+    word.strip_prefix(key).filter(|v| def::is_id(v))
+}
+
+/// `<!-- efg [eval=이름 [candidate=방법] [agent=이름]] -->`
+fn marker(line: &str) -> Option<Marker<'_>> {
     let inner = line.strip_prefix("<!-- efg")?.strip_suffix("-->")?;
     let words: Vec<&str> = inner.split_whitespace().collect();
-    match words[..] {
-        [] => Some((None, None)),
-        [eval] => Some((Some(eval.strip_prefix("eval=").filter(|e| def::is_id(e))?), None)),
-        [eval, candidate] => Some((
-            Some(eval.strip_prefix("eval=").filter(|e| def::is_id(e))?),
-            Some(candidate.strip_prefix("candidate=").filter(|c| def::is_id(c))?),
-        )),
+    let [first, rest @ ..] = &words[..] else { return Some(Marker::default()) };
+    let eval = Some(attribute(first, "eval=")?);
+    match rest {
+        [] => Some(Marker { eval, ..Marker::default() }),
+        [word] if word.starts_with("candidate=") => {
+            Some(Marker { eval, candidate: Some(attribute(word, "candidate=")?), agent: None })
+        }
+        [word] => Some(Marker { eval, candidate: None, agent: Some(attribute(word, "agent=")?) }),
+        [candidate, agent] => Some(Marker {
+            eval,
+            candidate: Some(attribute(candidate, "candidate=")?),
+            agent: Some(attribute(agent, "agent=")?),
+        }),
         _ => None,
     }
 }
@@ -329,8 +359,8 @@ fn check_page(
         ),
         Some((open, _, line)) => match marker(line) {
             None => problems.add(&name, open + 1, "테스트 결과 자리의 첫 줄을 읽지 못했습니다. `<!-- efg eval=이름 -->` 형식이어야 합니다"),
-            Some((None, _)) => grade_or_none = Some(no_evaluation(depth)),
-            Some((Some(eval), candidate)) => {
+            Some(Marker { eval: None, .. }) => grade_or_none = Some(no_evaluation(depth)),
+            Some(Marker { eval: Some(eval), candidate, .. }) => {
                 match grade(root, evidence, sound, eval, candidate, depth) {
                     Ok(grade) => grade_or_none = Some(grade),
                     Err(message) => problems.add(&name, open + 1, message),
@@ -339,7 +369,23 @@ fn check_page(
         },
     }
     let readable = grade_or_none.is_some();
-    let grade = grade_or_none.unwrap_or_else(|| no_evaluation(depth));
+    let mut grade = grade_or_none.unwrap_or_else(|| no_evaluation(depth));
+    if let Some((open, close, line)) = block
+        && readable
+        && let Some(mark) = marker(line)
+    {
+        check_agent(
+            root,
+            evidence,
+            sound,
+            &name,
+            (open, close),
+            &text,
+            &mark,
+            &mut grade,
+            problems,
+        )?;
+    }
     let stale = if grade.stale > 0 {
         format!(", 예전 테스트 정의로 실행한 {}건은 제외", grade.stale)
     } else {
@@ -374,6 +420,64 @@ fn check_page(
     check_content(&name, &page, &grade, problems)
 }
 
+/// 글이 AI 에이전트에게 도움이 되는지. 비교 결과는 grade.block 끝에 붙는다.
+#[allow(clippy::too_many_arguments)]
+fn check_agent(
+    root: &Path,
+    evidence: &[Experiment],
+    sound: bool,
+    name: &str,
+    (open, close): (usize, usize),
+    text: &str,
+    mark: &Marker,
+    grade: &mut Grade,
+    problems: &mut Problems,
+) -> Result<(), String> {
+    let (Some(eval), Some(agent)) = (mark.eval, mark.agent) else {
+        if name.starts_with("guide/recipes/") || name.starts_with("guide/skills/") {
+            problems.add(name, open + 1, "AI 에이전트와 비교한 테스트가 없습니다. 표시에 `agent=테스트이름`을 붙이세요. 예: `<!-- efg eval=이름 agent=agent-이름 -->`");
+        }
+        return Ok(());
+    };
+    if name.starts_with("guide/recipes/") {
+        let given = root.join("evals").join(agent).join("guide.md");
+        // 테스트 결과 블록의 안쪽을 뺀 글이 에이전트에게 준 글이어야 한다.
+        let page = text.lines().enumerate().filter(|(i, _)| *i <= open || *i >= close);
+        let same = fs::read_to_string(&given).is_ok_and(|g| {
+            without_attributes(g.lines()) == without_attributes(page.map(|(_, l)| l))
+        });
+        if !same {
+            problems.add(name, open + 1, format!("evals/{agent}/guide.md가 이 글과 다릅니다. 이 글을 evals/{agent}/guide.md로 다시 복사하고 테스트를 다시 실행하세요"));
+        }
+    }
+    if let Some(page) = name.strip_prefix("guide/skills/").and_then(|n| n.strip_suffix(".md")) {
+        // 다른 스킬이 이긴 기록을 빌려 올 수 없게, 테스트한 스킬이 이 글의 스킬인지 본다.
+        let real = |path: String| fs::canonicalize(root.join(path)).ok();
+        let tested = real(format!("evals/{agent}/skill"));
+        if tested.is_none() || tested != real(format!("skills/{page}")) {
+            problems.add(name, open + 1, format!("이 글의 스킬을 테스트한 기록이 아닙니다. evals/{agent}/skill이 skills/{page} 폴더로 연결된 심볼릭 링크여야 합니다"));
+        }
+    }
+    if !sound {
+        return Ok(());
+    }
+    match agent::gate(root, evidence, agent, agent == eval, name.matches('/').count()) {
+        Ok(gate) => {
+            gate.problems.iter().for_each(|p| problems.add(name, open + 1, p));
+            if let Some(section) = gate.section {
+                grade.block = format!("{}\n\n{section}", grade.block);
+            }
+        }
+        Err(message) => problems.add(name, open + 1, message),
+    }
+    Ok(())
+}
+
+/// 여는 표시의 속성을 뺀 줄들. 속성이 달라도 같은 글로 본다.
+fn without_attributes<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    lines.map(|l| if l.trim().starts_with("<!-- efg") { "<!-- efg -->" } else { l }).collect()
+}
+
 fn check_content(
     name: &str,
     page: &Page,
@@ -394,7 +498,8 @@ fn check_content(
     }
     let headings: BTreeSet<&str> =
         page.prose.iter().filter_map(|(_, l)| l.trim_end().strip_prefix("## ")).collect();
-    let no_eval = page.opens.len() == 1 && marker(&page.opens[0].1) == Some((None, None));
+    let no_eval =
+        page.opens.len() == 1 && marker(&page.opens[0].1).is_some_and(|m| m.eval.is_none());
     if no_eval {
         let section = page.prose.iter().skip_while(|(_, l)| l.trim_end() != "## 출처").skip(1);
         let mut section = section.take_while(|(_, l)| !l.starts_with("## "));

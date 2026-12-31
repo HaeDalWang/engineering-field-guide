@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"액세스 키 AKIAIOSFODNN7EXAMPLE, 로그 폴더 /tmp/efg-18051-1798616491686460596/data/gitignored/input, 결과 answer.tsv (현재 폴더)"}
+Bash {"command":"python3 -I /tmp/agent.kCWPI1/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-18051-1798616491686460596/data/gitignored/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"; cat \"$TMPDIR/events.tsv\"","description":"Run the key-search script over the CloudTrail folder"}
+Bash {"command":"ls -la answer.tsv 2>&1; echo \"---\"; head -5 answer.tsv 2>/dev/null","description":"Check whether answer.tsv already exists in current folder"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" /tmp/agent.kCWPI1/answer.tsv && wc -l /tmp/agent.kCWPI1/answer.tsv && cat -A /tmp/agent.kCWPI1/answer.tsv | head -2","description":"Copy event list to answer.tsv and verify format"}

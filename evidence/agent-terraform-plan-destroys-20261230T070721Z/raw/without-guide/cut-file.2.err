@@ -1,0 +1,5 @@
+Bash {"command":"cd /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/cut-file/input && ls -la && wc -c * && pwd && echo --- && pwd -P >/dev/null; echo \"cwd: $(pwd)\"; head -c 600 plan.json; echo; echo ---; head -50 plan.txt","description":"List input files and preview plan contents"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/cut-file/input/plan.json"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/cut-file/input/plan.txt"}
+Bash {"command":"cd /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/cut-file/input && tail -c 1200 plan.json; echo; echo \"--- json valid?\"; python3 -I -c \"import json,sys; json.load(open('plan.json')); print('valid')\" 2>&1; echo \"--- txt tail\"; tail -c 300 plan.txt","description":"Check end of plan.json and validity, and tail of plan.txt"}
+Bash {"command":"printf 'INCOMPLETE\\n' > answer.txt && cat answer.txt && pwd","description":"Write INCOMPLETE to answer.txt in the working folder"}

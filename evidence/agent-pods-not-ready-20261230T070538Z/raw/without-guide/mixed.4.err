@@ -1,0 +1,2 @@
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-37169-1798614338469064000/data/mixed/input/pods.json"}
+Bash {"command":"pwd && printf '%s\\n' \"batch/report-0\" \"batch/sync-0\" \"shop/cart-0\" \"shop/pay-0\" \"shop/search-0\" \"staging/web-0\" > answer.txt && cat answer.txt","description":"Write answer list to answer.txt in current folder and show it"}

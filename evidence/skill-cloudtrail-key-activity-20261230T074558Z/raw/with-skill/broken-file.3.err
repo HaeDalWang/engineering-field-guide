@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE /tmp/efg-22676-1798616758957425961/data/broken-file/input → answer.tsv in current folder"}
+Bash {"command":"set -o pipefail; cd /tmp/agent.dGKYbv && python3 /tmp/agent.dGKYbv/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/broken-file/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"; echo \"TMPDIR=$TMPDIR\"","description":"Run key search script over CloudTrail logs and check exit code"}
+Write {"file_path":"/tmp/agent.dGKYbv/answer.tsv","content":"INCOMPLETE\n"}

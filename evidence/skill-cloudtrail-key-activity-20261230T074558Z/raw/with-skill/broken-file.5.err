@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE /tmp/efg-22676-1798616758957425961/data/broken-file/input → answer.tsv in current folder"}
+Bash {"command":"set -o pipefail; python3 -I /tmp/agent.61ZpMa/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/broken-file/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.61ZpMa/answer.tsv.tmp; echo \"exit=$?\"; wc -l /tmp/agent.61ZpMa/answer.tsv.tmp","description":"Run key search script and capture exit code"}
+Bash {"command":"python3 -I /tmp/agent.61ZpMa/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-22676-1798616758957425961/data/broken-file/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.61ZpMa/answer.tsv","description":"Run the key search script, writing answer.tsv"}
+Bash {"command":"printf 'INCOMPLETE\\n' > /tmp/agent.61ZpMa/answer.tsv && cat /tmp/agent.61ZpMa/answer.tsv","description":"Overwrite answer.tsv with INCOMPLETE and verify"}

@@ -1,0 +1,6 @@
+Skill {"skill":"cloudtrail-key-activity","args":"액세스 키 AKIAIOSFODNN7EXAMPLE, 로그 폴더 /tmp/efg-62165-1798617671023622228/data/rare/input, 결과 answer.tsv (현재 폴더)"}
+Bash {"command":"set -o pipefail && python3 -I /tmp/agent.OdHhOJ/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-62165-1798617671023622228/data/rare/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"; head -5 \"$TMPDIR/events.tsv\"","description":"Run key-activity script over CloudTrail logs"}
+Bash {"command":"grep -E 'sts.amazonaws.com|CreateAccessKey|AssumeRole|GetSessionToken|GetFederationToken' \"$TMPDIR/events.tsv\"; echo \"---\"; cut -f2,3 \"$TMPDIR/events.tsv\" | sort | uniq -c","description":"Check for STS and CreateAccessKey events in results"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" answer.tsv && wc -l answer.tsv && head -2 answer.tsv && tail -1 answer.tsv && awk -F'\\t' 'NF!=5{bad++} END{print \"bad_rows=\" bad+0}' answer.tsv","description":"Write answer.tsv in current folder and verify format"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" ./answer.tsv && wc -l ./answer.tsv","description":"Copy events list to answer.tsv in current folder"}
+Bash {"command":"awk -F'\\t' '{print NF}' ./answer.tsv | sort | uniq -c && tail -1 ./answer.tsv","description":"Verify column count per row in answer.tsv"}

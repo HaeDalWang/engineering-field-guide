@@ -1,0 +1,4 @@
+Bash {"command":"cd \"$(pwd)\" && pwd && ls -la /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input && wc -c /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/*","description":"Show working directory and input folder contents"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/plan.json"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/mixed/input/plan.txt"}
+Bash {"command":"printf '%s\\n' 'terraform_data.removed[0]' 'terraform_data.replaced' 'terraform_data.replaced_new_first' 'terraform_data.worker[\"b\"]' 'module.old[0].terraform_data.inside' | LC_ALL=C sort > answer.txt && cat answer.txt && echo \"--- pwd: $(pwd)\"","description":"Write sorted deleted resource addresses to answer.txt"}

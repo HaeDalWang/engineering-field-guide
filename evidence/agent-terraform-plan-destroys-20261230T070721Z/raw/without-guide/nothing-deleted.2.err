@@ -1,0 +1,5 @@
+Bash {"command":"cd /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/nothing-deleted/input && ls -la && wc -c * && pwd","description":"List input folder and file sizes"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/nothing-deleted/input/plan.json"}
+Read {"file_path":"/private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/nothing-deleted/input/plan.txt"}
+Bash {"command":"cd /private/var/folders/3q/dkt8wj453z3793gxqhy5bvtc0000gn/T/efg-40144-1798614441878425000/data/nothing-deleted/input && grep -o '\"actions\":\\[[^]]*\\]' plan.json | sort | uniq -c && python3 -I -c \"import json,sys; d=json.load(open(sys.argv[1])); print(d['complete'], d['errored'], len(d['resource_changes']))\" plan.json","description":"Check planned actions and JSON completeness"}
+Bash {"command":"ls -la answer.txt 2>/dev/null; : > answer.txt && wc -c answer.txt && pwd","description":"Create empty answer.txt in current folder"}

@@ -1,0 +1,5 @@
+module.old[0].terraform_data.inside
+terraform_data.removed[0]
+terraform_data.replaced
+terraform_data.replaced_new_first
+terraform_data.worker["b"]
