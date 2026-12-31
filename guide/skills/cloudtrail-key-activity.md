@@ -1,4 +1,4 @@
-# AI 에이전트 스킬: CloudTrail 로그에서 액세스 키 추적하기
+# AI 에이전트 스킬: CloudTrail 로그에서 액세스 키 사용 이력 추적하기
 
 유출된 AWS 액세스 키로 한 일을 CloudTrail 로그에서 전부 찾아 시간순으로 정리하는 스킬입니다. 스킬은 에이전트가 작업할 때 참고하는 지침과 스크립트를 모아 둔 폴더입니다. 이 스킬에는 [SKILL.md](../../skills/cloudtrail-key-activity/SKILL.md)(지침)와 [find_key.py](../../skills/cloudtrail-key-activity/find_key.py)(스크립트)가 들어 있습니다.
 
