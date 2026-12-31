@@ -1,0 +1,2 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 /tmp/agent.LonztL/.claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-98651-1798698472594394838/data/whole-batch/input > /tmp/agent.LonztL/answer.tsv; echo \"exit=$?\"; echo \"--- stdout:\"; cat /tmp/agent.LonztL/answer.tsv","description":"Run rejected-log script on input folder and write answer.tsv"}
