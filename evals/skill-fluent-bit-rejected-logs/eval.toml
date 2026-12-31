@@ -1,6 +1,6 @@
 title = "fluent-bit-rejected-logs: 스킬 없는 AI 에이전트가 OpenSearch에 저장되지 못한 로그와 이유를 찾는지 보기"
 limitations = [
-  "모델 하나(Claude Haiku 5.5)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
+  "모델 하나(Claude Sonnet 5.6)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
   "Fluent Bit 4.2.0과 5.2.2가 남기는 두 가지 로그 모양만 있습니다. OpenSearch 응답은 2.13.0의 모양입니다.",
   "`opensearch` 출력 플러그인만 다룹니다. `es` 플러그인은 테스트에 넣지 않았습니다.",
   "로그는 실제 출력의 모양을 따라 만든 가짜 데이터입니다.",
@@ -31,7 +31,7 @@ min_pass_rate = 0.8
 pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
 
 [env]
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-6"
 
 [[metrics]]
 name = "pass_rate"
@@ -70,12 +70,12 @@ compare = "lines"
 
 [[candidates]]
 id = "without-skill"
-about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
+about = "Claude Sonnet 5.6에 스킬 없이 맡깁니다."
 tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh without-skill"
 
 [[candidates]]
 id = "with-skill"
-about = "Claude Haiku 5.5에 `fluent-bit-rejected-logs` 스킬을 주고 맡깁니다."
+about = "Claude Sonnet 5.6에 `fluent-bit-rejected-logs` 스킬을 주고 맡깁니다."
 tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh with-skill"
