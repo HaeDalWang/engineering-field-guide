@@ -1,0 +1,857 @@
+{
+  "schema_version": 1,
+  "experiment_id": "skill-fluent-bit-rejected-logs-20261231T075730Z",
+  "evaluation_id": "skill-fluent-bit-rejected-logs",
+  "started_at": "2026-12-31T07:57:30Z",
+  "ended_at": "2026-12-31T08:05:22Z",
+  "efg_version": "0.4.0",
+  "definition_sha256": "5b5208c2b29ebd06cdce4689af94f4e25bae7620500abecb1b43fd5ded899a01",
+  "git_commit": "5c115419e6819ca7f1300238ea386949e9980c2d",
+  "committed_before_run": true,
+  "environment": {
+    "os_name": "Debian GNU/Linux",
+    "os_version": "13",
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+    "cores": 4,
+    "memory_bytes": 3221225472,
+    "memory_floor_bytes": 10862592,
+    "container": false,
+    "bash_version": "GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+    "load_average_1m": 0.38,
+    "env": {
+      "MODEL": "claude-sonnet-5-6"
+    },
+    "pass_env": [
+      "HOME",
+      "USER",
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_API_KEY"
+    ]
+  },
+  "dataset": {
+    "id": "fluent-bit-rejected-logs-synthetic-v1",
+    "sha256": "4e76ef9122c34302d3e24236340ed83bffe647eb84af6a6ad23eec7990104df8",
+    "cases": [
+      {
+        "case": "split-lines",
+        "input_sha256": "0ece0dbdf521e71a35b1a4dd92c3a8dfe3dc6121ba76209b609ec375b99613bf",
+        "files": 6,
+        "bytes": 9254807
+      },
+      {
+        "case": "whole-batch",
+        "input_sha256": "45e82c2f1359f73ea16d0a147cf38064fcabeb72f3c9288d53393c24c5deface",
+        "files": 6,
+        "bytes": 19020258
+      },
+      {
+        "case": "first-error-only",
+        "input_sha256": "ce61b638626d6112a8d0efdf56bcac864022f7067b9ee772d390da493f94e9c2",
+        "files": 6,
+        "bytes": 210684
+      }
+    ]
+  },
+  "protocol": {
+    "trials": 5,
+    "rounds": 0,
+    "jobs": 3,
+    "timeout_seconds": 300,
+    "min_pass_rate": 0.8,
+    "pass_env": [
+      "HOME",
+      "USER",
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_API_KEY"
+    ]
+  },
+  "metrics": [
+    {
+      "name": "pass_rate",
+      "why": "정답을 맞히는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+    },
+    {
+      "name": "wall",
+      "why": "사람이 결과를 기다리는 시간입니다."
+    },
+    {
+      "name": "cost_usd",
+      "why": "에이전트가 헤매면 금액이 늘어납니다."
+    },
+    {
+      "name": "input_tokens",
+      "why": "에이전트가 헤매면 대화가 길어지고, 다시 읽는 토큰이 늘어납니다."
+    },
+    {
+      "name": "output_tokens",
+      "why": "에이전트가 스크립트를 새로 짜면 늘어납니다."
+    }
+  ],
+  "candidates": [
+    {
+      "id": "without-skill",
+      "tools": [
+        {
+          "name": "claude-code",
+          "command": "claude --version",
+          "version": "2.1.358 (Claude Code)"
+        },
+        {
+          "name": "jq",
+          "command": "jq --version",
+          "version": "jq-1.7"
+        },
+        {
+          "name": "model",
+          "command": "sh which-model.sh",
+          "version": "claude-sonnet-5-6"
+        }
+      ],
+      "command": "bash agent.sh without-skill",
+      "status": "passed",
+      "reasons": [],
+      "trials": [
+        {
+          "case": "split-lines",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 50931.384,
+          "cpu_ms": 733.077,
+          "peak_memory_bytes": 173309952,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.2271986,
+            "input_tokens": 305458,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 6594,
+            "skill_used": 0,
+            "tool_calls": 9,
+            "turns": 10
+          },
+          "stdout": "raw/without-skill/split-lines.1.out",
+          "stderr": "raw/without-skill/split-lines.1.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 86134.124,
+          "cpu_ms": 925.178,
+          "peak_memory_bytes": 173563904,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.30741500000000005,
+            "input_tokens": 526642,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 11413,
+            "skill_used": 0,
+            "tool_calls": 11,
+            "turns": 12
+          },
+          "stdout": "raw/without-skill/whole-batch.1.out",
+          "stderr": "raw/without-skill/whole-batch.1.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 30359.243,
+          "cpu_ms": 521.634,
+          "peak_memory_bytes": 167718912,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.1044864,
+            "input_tokens": 141624,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 3699,
+            "skill_used": 0,
+            "tool_calls": 5,
+            "turns": 6
+          },
+          "stdout": "raw/without-skill/first-error-only.1.out",
+          "stderr": "raw/without-skill/first-error-only.1.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 47055.461,
+          "cpu_ms": 619.868,
+          "peak_memory_bytes": 168611840,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.15946960000000004,
+            "input_tokens": 201726,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 6176,
+            "skill_used": 0,
+            "tool_calls": 6,
+            "turns": 7
+          },
+          "stdout": "raw/without-skill/split-lines.2.out",
+          "stderr": "raw/without-skill/split-lines.2.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 87258.198,
+          "cpu_ms": 1024.181,
+          "peak_memory_bytes": 173867008,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.368214,
+            "input_tokens": 670508,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 11187,
+            "skill_used": 0,
+            "tool_calls": 13,
+            "turns": 14
+          },
+          "stdout": "raw/without-skill/whole-batch.2.out",
+          "stderr": "raw/without-skill/whole-batch.2.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 31173.478,
+          "cpu_ms": 575.473,
+          "peak_memory_bytes": 171823104,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.1348806,
+            "input_tokens": 179862,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 3591,
+            "skill_used": 0,
+            "tool_calls": 6,
+            "turns": 7
+          },
+          "stdout": "raw/without-skill/first-error-only.2.out",
+          "stderr": "raw/without-skill/first-error-only.2.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 55302.957,
+          "cpu_ms": 704.187,
+          "peak_memory_bytes": 174624768,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.1895567,
+            "input_tokens": 290609,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 7074,
+            "skill_used": 0,
+            "tool_calls": 8,
+            "turns": 9
+          },
+          "stdout": "raw/without-skill/split-lines.3.out",
+          "stderr": "raw/without-skill/split-lines.3.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 3,
+          "pass": false,
+          "exit_code": 137,
+          "timed_out": true,
+          "wall_ms": 300003.551,
+          "cpu_ms": 6.078,
+          "peak_memory_bytes": 5316608,
+          "expected": 27,
+          "missing": 27,
+          "extra": 0,
+          "reported": null,
+          "stdout": "raw/without-skill/whole-batch.3.out",
+          "stderr": "raw/without-skill/whole-batch.3.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 26480.425,
+          "cpu_ms": 507.806,
+          "peak_memory_bytes": 168923136,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.09350280000000001,
+            "input_tokens": 126520,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 3032,
+            "skill_used": 0,
+            "tool_calls": 5,
+            "turns": 6
+          },
+          "stdout": "raw/without-skill/first-error-only.3.out",
+          "stderr": "raw/without-skill/first-error-only.3.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 49040.922,
+          "cpu_ms": 583.541,
+          "peak_memory_bytes": 167673856,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.17411700000000002,
+            "input_tokens": 198832,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 6372,
+            "skill_used": 0,
+            "tool_calls": 6,
+            "turns": 7
+          },
+          "stdout": "raw/without-skill/split-lines.4.out",
+          "stderr": "raw/without-skill/split-lines.4.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 59999.744,
+          "cpu_ms": 674.802,
+          "peak_memory_bytes": 172015616,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.2663801,
+            "input_tokens": 389875,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 7906,
+            "skill_used": 0,
+            "tool_calls": 8,
+            "turns": 9
+          },
+          "stdout": "raw/without-skill/whole-batch.4.out",
+          "stderr": "raw/without-skill/whole-batch.4.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 28992.323,
+          "cpu_ms": 457.56,
+          "peak_memory_bytes": 167780352,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0983035,
+            "input_tokens": 125707,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 3513,
+            "skill_used": 0,
+            "tool_calls": 5,
+            "turns": 6
+          },
+          "stdout": "raw/without-skill/first-error-only.4.out",
+          "stderr": "raw/without-skill/first-error-only.4.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 59112.467,
+          "cpu_ms": 635.838,
+          "peak_memory_bytes": 172183552,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.18616449999999998,
+            "input_tokens": 240307,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 7347,
+            "skill_used": 0,
+            "tool_calls": 9,
+            "turns": 10
+          },
+          "stdout": "raw/without-skill/split-lines.5.out",
+          "stderr": "raw/without-skill/split-lines.5.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 77035.798,
+          "cpu_ms": 817.013,
+          "peak_memory_bytes": 173350912,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.323216,
+            "input_tokens": 680614,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 9263,
+            "skill_used": 0,
+            "tool_calls": 13,
+            "turns": 14
+          },
+          "stdout": "raw/without-skill/whole-batch.5.out",
+          "stderr": "raw/without-skill/whole-batch.5.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 38462.47,
+          "cpu_ms": 518.229,
+          "peak_memory_bytes": 171630592,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.1429163,
+            "input_tokens": 223991,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 4583,
+            "skill_used": 0,
+            "tool_calls": 7,
+            "turns": 8
+          },
+          "stdout": "raw/without-skill/first-error-only.5.out",
+          "stderr": "raw/without-skill/first-error-only.5.err"
+        }
+      ],
+      "rounds": []
+    },
+    {
+      "id": "with-skill",
+      "tools": [
+        {
+          "name": "claude-code",
+          "command": "claude --version",
+          "version": "2.1.358 (Claude Code)"
+        },
+        {
+          "name": "jq",
+          "command": "jq --version",
+          "version": "jq-1.7"
+        },
+        {
+          "name": "model",
+          "command": "sh which-model.sh",
+          "version": "claude-sonnet-5-6"
+        }
+      ],
+      "command": "bash agent.sh with-skill",
+      "status": "passed",
+      "reasons": [],
+      "trials": [
+        {
+          "case": "split-lines",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 15719.312,
+          "cpu_ms": 381.462,
+          "peak_memory_bytes": 164155392,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0522145,
+            "input_tokens": 66707,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1834,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.1.out",
+          "stderr": "raw/with-skill/split-lines.1.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 15082.961,
+          "cpu_ms": 369.239,
+          "peak_memory_bytes": 166658048,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0515181,
+            "input_tokens": 67807,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1606,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/whole-batch.1.out",
+          "stderr": "raw/with-skill/whole-batch.1.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 13640.634,
+          "cpu_ms": 375.326,
+          "peak_memory_bytes": 168271872,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.04124,
+            "input_tokens": 64218,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1372,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.1.out",
+          "stderr": "raw/with-skill/first-error-only.1.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 23989.438,
+          "cpu_ms": 534.26,
+          "peak_memory_bytes": 172937216,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0855976,
+            "input_tokens": 129214,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 2668,
+            "skill_used": 1,
+            "tool_calls": 5,
+            "turns": 7
+          },
+          "stdout": "raw/with-skill/split-lines.2.out",
+          "stderr": "raw/with-skill/split-lines.2.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 16031.197,
+          "cpu_ms": 386.928,
+          "peak_memory_bytes": 169316352,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.053518800000000005,
+            "input_tokens": 68594,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1815,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/whole-batch.2.out",
+          "stderr": "raw/with-skill/whole-batch.2.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 14368.538,
+          "cpu_ms": 380.422,
+          "peak_memory_bytes": 169058304,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0473123,
+            "input_tokens": 67385,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1433,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.2.out",
+          "stderr": "raw/with-skill/first-error-only.2.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 19270.947,
+          "cpu_ms": 455.797,
+          "peak_memory_bytes": 170512384,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.055940300000000005,
+            "input_tokens": 86355,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 2069,
+            "skill_used": 1,
+            "tool_calls": 4,
+            "turns": 6
+          },
+          "stdout": "raw/with-skill/split-lines.3.out",
+          "stderr": "raw/with-skill/split-lines.3.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 17739.813,
+          "cpu_ms": 393.143,
+          "peak_memory_bytes": 168894464,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.053584200000000005,
+            "input_tokens": 67436,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 2022,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/whole-batch.3.out",
+          "stderr": "raw/with-skill/whole-batch.3.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 15625.758,
+          "cpu_ms": 383.451,
+          "peak_memory_bytes": 170082304,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0488665,
+            "input_tokens": 66063,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1701,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.3.out",
+          "stderr": "raw/with-skill/first-error-only.3.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 16091.048,
+          "cpu_ms": 378.435,
+          "peak_memory_bytes": 170954752,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0509351,
+            "input_tokens": 67337,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1874,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.4.out",
+          "stderr": "raw/with-skill/split-lines.4.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 20497.081,
+          "cpu_ms": 367.557,
+          "peak_memory_bytes": 170586112,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.062289300000000006,
+            "input_tokens": 90029,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 2323,
+            "skill_used": 1,
+            "tool_calls": 4,
+            "turns": 6
+          },
+          "stdout": "raw/with-skill/whole-batch.4.out",
+          "stderr": "raw/with-skill/whole-batch.4.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 13954.79,
+          "cpu_ms": 327.027,
+          "peak_memory_bytes": 168632320,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0499648,
+            "input_tokens": 67530,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1428,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.4.out",
+          "stderr": "raw/with-skill/first-error-only.4.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 13749.055,
+          "cpu_ms": 329.227,
+          "peak_memory_bytes": 167817216,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0447967,
+            "input_tokens": 65989,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1499,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.5.out",
+          "stderr": "raw/with-skill/split-lines.5.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 19010.992,
+          "cpu_ms": 390.792,
+          "peak_memory_bytes": 170782720,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0648499,
+            "input_tokens": 92007,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 2014,
+            "skill_used": 1,
+            "tool_calls": 4,
+            "turns": 6
+          },
+          "stdout": "raw/with-skill/whole-batch.5.out",
+          "stderr": "raw/with-skill/whole-batch.5.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 15307.344,
+          "cpu_ms": 335.346,
+          "peak_memory_bytes": 168968192,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0475541,
+            "input_tokens": 65675,
+            "model": "claude-sonnet-5-6",
+            "output_tokens": 1649,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.5.out",
+          "stderr": "raw/with-skill/first-error-only.5.err"
+        }
+      ],
+      "rounds": []
+    }
+  ]
+}

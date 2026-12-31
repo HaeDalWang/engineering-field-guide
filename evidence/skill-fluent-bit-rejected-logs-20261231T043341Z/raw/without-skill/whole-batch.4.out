@@ -1,0 +1,6 @@
+app-2026.12.30	mapper_parsing_exception	status	2
+app-2026.12.31	rejected_execution_exception	-	1
+audit-2026.12.30	mapper_parsing_exception	status	1
+audit-2026.12.30	rejected_execution_exception	-	1
+audit-2026.12.31	mapper_parsing_exception	at	1
+audit-2026.12.31	mapper_parsing_exception	status	2

@@ -1,0 +1,2 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 /tmp/agent.SQLVnW/.claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-78761-1798696015886745143/data/whole-batch/input > /tmp/agent.SQLVnW/answer.tsv; echo \"exit=$?\"; echo \"--- answer.tsv ---\"; cat /tmp/agent.SQLVnW/answer.tsv","description":"Run bundled script on Fluent Bit logs and write answer.tsv"}

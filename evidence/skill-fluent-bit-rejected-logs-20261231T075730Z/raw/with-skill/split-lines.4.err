@@ -1,0 +1,3 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 .claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-110311-1798703850590434487/data/split-lines/input > \"$TMPDIR/rejected.tsv\"; echo \"exit=$?\"; cat \"$TMPDIR/rejected.tsv\"; ls -la /tmp/efg-110311-1798703850590434487/data/split-lines/input","description":"Run rejected-logs script on log folder"}
+Bash {"command":"cp \"$TMPDIR/rejected.tsv\" answer.tsv && awk -F'\\t' 'NF!=4{bad++} {s+=$4} END{print NR\" rows, sum=\"s\", bad=\"bad+0}' answer.tsv; grep -c 'cannot be retried' /tmp/efg-110311-1798703850590434487/data/split-lines/input/*.log","description":"Save answer.tsv and cross-check totals"}

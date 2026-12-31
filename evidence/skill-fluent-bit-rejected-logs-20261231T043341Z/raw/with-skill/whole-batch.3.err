@@ -1,0 +1,2 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"pwd && python3 /tmp/agent.kPTt1R/.claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-44438-1798691621769804652/data/whole-batch/input > \"$PWD/answer.tsv\" 2> \"$TMPDIR/rejected_stderr.txt\"; echo \"exit=$?\"; echo \"--- stdout ---\"; cat \"$PWD/answer.tsv\"; echo \"--- stderr ---\"; cat \"$TMPDIR/rejected_stderr.txt\"","description":"Run the rejected-logs script on the input folder"}

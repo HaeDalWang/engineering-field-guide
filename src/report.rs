@@ -44,9 +44,9 @@ fn memory(bytes: f64) -> String {
     if gb.fract() == 0.0 { format!("{gb:.0}GB") } else { format!("{gb:.1}GB") }
 }
 
-/// 정수는 세 자리마다 쉼표를 넣는다.
+/// 정수와 1,000 이상인 값은 소수점 없이 세 자리마다 쉼표를 넣는다.
 pub fn number(value: f64) -> String {
-    if value.fract() != 0.0 {
+    if value.fract() != 0.0 && value.abs() < 1000.0 {
         return format!("{value:.3}");
     }
     let mut text = format!("{value:.0}");
@@ -605,8 +605,8 @@ mod tests {
         assert_eq!(memory(34_359_738_368.0), "32GB");
         assert_eq!(memory(1_610_612_736.0), "1.5GB");
         assert_eq!(
-            (number(999.0), number(1_000.0), number(1_234_567.0)),
-            ("999".into(), "1,000".into(), "1,234,567".into())
+            (number(999.0), number(1_000.0), number(1_234_567.0), number(67_457.5)),
+            ("999".into(), "1,000".into(), "1,234,567".into(), "67,458".into())
         );
     }
 }

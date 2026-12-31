@@ -1,0 +1,3 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 -I /tmp/agent.FuSF2M/.claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-78761-1798696015886745143/data/whole-batch/input > \"$TMPDIR/rejected.tsv\"; echo \"EXIT=$?\"; echo \"--- stdout ---\"; cat \"$TMPDIR/rejected.tsv\"","description":"Run the rejected-logs script on the input folder"}
+Bash {"command":"cp \"$TMPDIR/rejected.tsv\" /tmp/agent.FuSF2M/answer.tsv && cat -A /tmp/agent.FuSF2M/answer.tsv | head -3 && wc -l /tmp/agent.FuSF2M/answer.tsv","description":"Copy result to answer.tsv in the current folder and verify"}
