@@ -23,9 +23,10 @@ rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | s
 
 ## 가이드 목록
 
-현재 올라가 있는 스킬은 1개입니다.
+현재 올라가 있는 스킬은 2개입니다.
 
 - [CloudTrail 로그에서 액세스 키 추적하기](guide/skills/cloudtrail-key-activity.md)
+- [유출된 키로 발급받은 임시 키의 활동까지 추적하기](guide/skills/cloudtrail-temporary-keys.md)
 
 ## 시도했지만 올리지 않은 주제
 
