@@ -1,0 +1,868 @@
+{
+  "schema_version": 1,
+  "experiment_id": "skill-fluent-bit-rejected-logs-20261231T054655Z",
+  "evaluation_id": "skill-fluent-bit-rejected-logs",
+  "started_at": "2026-12-31T05:46:55Z",
+  "ended_at": "2026-12-31T06:02:21Z",
+  "efg_version": "0.4.0",
+  "definition_sha256": "00e64b82e1540793b78f140acbc238c3c1cb67591ad1373b1c9b5584d1cd5b1a",
+  "git_commit": "66a992778b52c68a485b7ec94acfe8952b4b09ad",
+  "committed_before_run": true,
+  "environment": {
+    "os_name": "Debian GNU/Linux",
+    "os_version": "13",
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+    "cores": 4,
+    "memory_bytes": 3221225472,
+    "memory_floor_bytes": 10989568,
+    "container": false,
+    "bash_version": "GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+    "load_average_1m": 0.08,
+    "env": {
+      "MODEL": "claude-haiku-5-5"
+    },
+    "pass_env": [
+      "HOME",
+      "USER",
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_API_KEY"
+    ]
+  },
+  "dataset": {
+    "id": "fluent-bit-rejected-logs-synthetic-v1",
+    "sha256": "4e76ef9122c34302d3e24236340ed83bffe647eb84af6a6ad23eec7990104df8",
+    "cases": [
+      {
+        "case": "split-lines",
+        "input_sha256": "0ece0dbdf521e71a35b1a4dd92c3a8dfe3dc6121ba76209b609ec375b99613bf",
+        "files": 6,
+        "bytes": 9254807
+      },
+      {
+        "case": "whole-batch",
+        "input_sha256": "45e82c2f1359f73ea16d0a147cf38064fcabeb72f3c9288d53393c24c5deface",
+        "files": 6,
+        "bytes": 19020258
+      },
+      {
+        "case": "first-error-only",
+        "input_sha256": "ce61b638626d6112a8d0efdf56bcac864022f7067b9ee772d390da493f94e9c2",
+        "files": 6,
+        "bytes": 210684
+      }
+    ]
+  },
+  "protocol": {
+    "trials": 5,
+    "rounds": 0,
+    "jobs": 3,
+    "timeout_seconds": 300,
+    "min_pass_rate": 0.8,
+    "pass_env": [
+      "HOME",
+      "USER",
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_API_KEY"
+    ]
+  },
+  "metrics": [
+    {
+      "name": "pass_rate",
+      "why": "정답을 맞히는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+    },
+    {
+      "name": "wall",
+      "why": "사람이 결과를 기다리는 시간입니다."
+    },
+    {
+      "name": "cost_usd",
+      "why": "에이전트가 헤매면 금액이 늘어납니다."
+    },
+    {
+      "name": "input_tokens",
+      "why": "에이전트가 헤매면 대화가 길어지고, 다시 읽는 토큰이 늘어납니다."
+    },
+    {
+      "name": "output_tokens",
+      "why": "에이전트가 스크립트를 새로 짜면 늘어납니다."
+    }
+  ],
+  "candidates": [
+    {
+      "id": "without-skill",
+      "tools": [
+        {
+          "name": "claude-code",
+          "command": "claude --version",
+          "version": "2.1.358 (Claude Code)"
+        },
+        {
+          "name": "jq",
+          "command": "jq --version",
+          "version": "jq-1.7"
+        },
+        {
+          "name": "model",
+          "command": "sh which-model.sh",
+          "version": "claude-haiku-5-5"
+        }
+      ],
+      "command": "bash agent.sh without-skill",
+      "status": "failed",
+      "reasons": [
+        "Fluent Bit 4.2.0: 정답 27건 중 4건이 빠졌고 관계없는 4건이 섞였습니다 (exit code 0)",
+        "`trace_error`를 켜지 않은 로그: 정답 1건 중 1건이 빠졌고 관계없는 12건이 섞였습니다 (exit code 0)"
+      ],
+      "trials": [
+        {
+          "case": "split-lines",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 141435.521,
+          "cpu_ms": 1297.381,
+          "peak_memory_bytes": 176459776,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.031054349999999998,
+            "input_tokens": 679462,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 31098,
+            "skill_used": 0,
+            "tool_calls": 14,
+            "turns": 15
+          },
+          "stdout": "raw/without-skill/split-lines.1.out",
+          "stderr": "raw/without-skill/split-lines.1.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 159544.228,
+          "cpu_ms": 1618.141,
+          "peak_memory_bytes": 173826048,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.05060009499999999,
+            "input_tokens": 1662655,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 34741,
+            "skill_used": 0,
+            "tool_calls": 23,
+            "turns": 24
+          },
+          "stdout": "raw/without-skill/whole-batch.1.out",
+          "stderr": "raw/without-skill/whole-batch.1.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 141573.498,
+          "cpu_ms": 1194.874,
+          "peak_memory_bytes": 173805568,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.07282468499999999,
+            "input_tokens": 995375,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 30786,
+            "skill_used": 0,
+            "tool_calls": 14,
+            "turns": 15
+          },
+          "stdout": "raw/without-skill/first-error-only.1.out",
+          "stderr": "raw/without-skill/first-error-only.1.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 101095.091,
+          "cpu_ms": 1063.425,
+          "peak_memory_bytes": 175058944,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.025256980000000002,
+            "input_tokens": 655701,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 21909,
+            "skill_used": 0,
+            "tool_calls": 13,
+            "turns": 14
+          },
+          "stdout": "raw/without-skill/split-lines.2.out",
+          "stderr": "raw/without-skill/split-lines.2.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 147582.447,
+          "cpu_ms": 1550.244,
+          "peak_memory_bytes": 172113920,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.033126575,
+            "input_tokens": 953353,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 32456,
+            "skill_used": 0,
+            "tool_calls": 20,
+            "turns": 21
+          },
+          "stdout": "raw/without-skill/whole-batch.2.out",
+          "stderr": "raw/without-skill/whole-batch.2.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 2,
+          "pass": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 144254.143,
+          "cpu_ms": 1048.058,
+          "peak_memory_bytes": 173047808,
+          "expected": 1,
+          "missing": 1,
+          "extra": 12,
+          "reported": {
+            "cost_usd": 0.19879391000000002,
+            "input_tokens": 998517,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 32182,
+            "skill_used": 0,
+            "tool_calls": 13,
+            "turns": 14
+          },
+          "stdout": "raw/without-skill/first-error-only.2.out",
+          "stderr": "raw/without-skill/first-error-only.2.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 3,
+          "pass": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 157716.941,
+          "cpu_ms": 2004.89,
+          "peak_memory_bytes": 249384960,
+          "expected": 28,
+          "missing": 4,
+          "extra": 4,
+          "reported": {
+            "cost_usd": 0.039720794999999996,
+            "input_tokens": 1204394,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 34905,
+            "skill_used": 0,
+            "tool_calls": 21,
+            "turns": 22
+          },
+          "stdout": "raw/without-skill/split-lines.3.out",
+          "stderr": "raw/without-skill/split-lines.3.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 3,
+          "pass": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 175461.729,
+          "cpu_ms": 1745.765,
+          "peak_memory_bytes": 175988736,
+          "expected": 27,
+          "missing": 4,
+          "extra": 4,
+          "reported": {
+            "cost_usd": 0.12021596000000002,
+            "input_tokens": 1976404,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 37473,
+            "skill_used": 0,
+            "tool_calls": 25,
+            "turns": 26
+          },
+          "stdout": "raw/without-skill/whole-batch.3.out",
+          "stderr": "raw/without-skill/whole-batch.3.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 3,
+          "pass": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 140775.162,
+          "cpu_ms": 1298.336,
+          "peak_memory_bytes": 177332224,
+          "expected": 1,
+          "missing": 1,
+          "extra": 12,
+          "reported": {
+            "cost_usd": 0.034698574999999995,
+            "input_tokens": 952099,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 30998,
+            "skill_used": 0,
+            "tool_calls": 16,
+            "turns": 17
+          },
+          "stdout": "raw/without-skill/first-error-only.3.out",
+          "stderr": "raw/without-skill/first-error-only.3.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 136980.25,
+          "cpu_ms": 1667.169,
+          "peak_memory_bytes": 174886912,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.037057395,
+            "input_tokens": 1385197,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 29689,
+            "skill_used": 0,
+            "tool_calls": 25,
+            "turns": 26
+          },
+          "stdout": "raw/without-skill/split-lines.4.out",
+          "stderr": "raw/without-skill/split-lines.4.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 4,
+          "pass": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 181669.592,
+          "cpu_ms": 1578.441,
+          "peak_memory_bytes": 175534080,
+          "expected": 27,
+          "missing": 4,
+          "extra": 4,
+          "reported": {
+            "cost_usd": 0.04228482,
+            "input_tokens": 1238917,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 40271,
+            "skill_used": 0,
+            "tool_calls": 20,
+            "turns": 21
+          },
+          "stdout": "raw/without-skill/whole-batch.4.out",
+          "stderr": "raw/without-skill/whole-batch.4.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 113838.381,
+          "cpu_ms": 889.072,
+          "peak_memory_bytes": 170881024,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.028743185,
+            "input_tokens": 579862,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 25061,
+            "skill_used": 0,
+            "tool_calls": 11,
+            "turns": 12
+          },
+          "stdout": "raw/without-skill/first-error-only.4.out",
+          "stderr": "raw/without-skill/first-error-only.4.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 176323.887,
+          "cpu_ms": 1695.091,
+          "peak_memory_bytes": 185208832,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.04454220999999999,
+            "input_tokens": 1465584,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 38880,
+            "skill_used": 0,
+            "tool_calls": 22,
+            "turns": 23
+          },
+          "stdout": "raw/without-skill/split-lines.5.out",
+          "stderr": "raw/without-skill/split-lines.5.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 267692.018,
+          "cpu_ms": 2013.587,
+          "peak_memory_bytes": 173502464,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.14028671999999998,
+            "input_tokens": 1888331,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 56961,
+            "skill_used": 0,
+            "tool_calls": 25,
+            "turns": 26
+          },
+          "stdout": "raw/without-skill/whole-batch.5.out",
+          "stderr": "raw/without-skill/whole-batch.5.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 5,
+          "pass": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 167939.874,
+          "cpu_ms": 1592.686,
+          "peak_memory_bytes": 176222208,
+          "expected": 1,
+          "missing": 1,
+          "extra": 12,
+          "reported": {
+            "cost_usd": 0.06503631000000001,
+            "input_tokens": 1209307,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 36067,
+            "skill_used": 0,
+            "tool_calls": 21,
+            "turns": 22
+          },
+          "stdout": "raw/without-skill/first-error-only.5.out",
+          "stderr": "raw/without-skill/first-error-only.5.err"
+        }
+      ],
+      "rounds": []
+    },
+    {
+      "id": "with-skill",
+      "tools": [
+        {
+          "name": "claude-code",
+          "command": "claude --version",
+          "version": "2.1.358 (Claude Code)"
+        },
+        {
+          "name": "jq",
+          "command": "jq --version",
+          "version": "jq-1.7"
+        },
+        {
+          "name": "model",
+          "command": "sh which-model.sh",
+          "version": "claude-haiku-5-5"
+        }
+      ],
+      "command": "bash agent.sh with-skill",
+      "status": "passed",
+      "reasons": [],
+      "trials": [
+        {
+          "case": "split-lines",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10923.795,
+          "cpu_ms": 386.007,
+          "peak_memory_bytes": 167653376,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00373333,
+            "input_tokens": 67596,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1840,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.1.out",
+          "stderr": "raw/with-skill/split-lines.1.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 8888.9,
+          "cpu_ms": 341.518,
+          "peak_memory_bytes": 165912576,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.003303905,
+            "input_tokens": 49060,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1467,
+            "skill_used": 1,
+            "tool_calls": 2,
+            "turns": 4
+          },
+          "stdout": "raw/with-skill/whole-batch.1.out",
+          "stderr": "raw/with-skill/whole-batch.1.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10109.5,
+          "cpu_ms": 385.129,
+          "peak_memory_bytes": 169570304,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00253729,
+            "input_tokens": 66028,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1679,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.1.out",
+          "stderr": "raw/with-skill/first-error-only.1.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10407.054,
+          "cpu_ms": 402.306,
+          "peak_memory_bytes": 170049536,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002728055,
+            "input_tokens": 68072,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1777,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.2.out",
+          "stderr": "raw/with-skill/split-lines.2.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 12161.55,
+          "cpu_ms": 388.251,
+          "peak_memory_bytes": 169893888,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00292727,
+            "input_tokens": 68118,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2166,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/whole-batch.2.out",
+          "stderr": "raw/with-skill/whole-batch.2.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 9882.366,
+          "cpu_ms": 357.892,
+          "peak_memory_bytes": 169562112,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00249556,
+            "input_tokens": 65978,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1597,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.2.out",
+          "stderr": "raw/with-skill/first-error-only.2.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 8068.596,
+          "cpu_ms": 343.136,
+          "peak_memory_bytes": 169132032,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002259505,
+            "input_tokens": 49143,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1355,
+            "skill_used": 1,
+            "tool_calls": 2,
+            "turns": 4
+          },
+          "stdout": "raw/with-skill/split-lines.3.out",
+          "stderr": "raw/with-skill/split-lines.3.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 8292.822,
+          "cpu_ms": 335.861,
+          "peak_memory_bytes": 168480768,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00223723,
+            "input_tokens": 49066,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1332,
+            "skill_used": 1,
+            "tool_calls": 2,
+            "turns": 4
+          },
+          "stdout": "raw/with-skill/whole-batch.3.out",
+          "stderr": "raw/with-skill/whole-batch.3.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10068.275,
+          "cpu_ms": 386.652,
+          "peak_memory_bytes": 170377216,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002600475,
+            "input_tokens": 66425,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1742,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.3.out",
+          "stderr": "raw/with-skill/first-error-only.3.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 9766.118,
+          "cpu_ms": 378.227,
+          "peak_memory_bytes": 170168320,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002671565,
+            "input_tokens": 68318,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1620,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.4.out",
+          "stderr": "raw/with-skill/split-lines.4.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 8052.134,
+          "cpu_ms": 335.012,
+          "peak_memory_bytes": 168628224,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002223245,
+            "input_tokens": 49174,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1286,
+            "skill_used": 1,
+            "tool_calls": 2,
+            "turns": 4
+          },
+          "stdout": "raw/with-skill/whole-batch.4.out",
+          "stderr": "raw/with-skill/whole-batch.4.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 9683.224,
+          "cpu_ms": 386.111,
+          "peak_memory_bytes": 169574400,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0025124100000000005,
+            "input_tokens": 66018,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1623,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.4.out",
+          "stderr": "raw/with-skill/first-error-only.4.err"
+        },
+        {
+          "case": "split-lines",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 11263.608,
+          "cpu_ms": 393.309,
+          "peak_memory_bytes": 169910272,
+          "expected": 28,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0029068,
+            "input_tokens": 68374,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2079,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/split-lines.5.out",
+          "stderr": "raw/with-skill/split-lines.5.err"
+        },
+        {
+          "case": "whole-batch",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 9411.591,
+          "cpu_ms": 371.391,
+          "peak_memory_bytes": 168894464,
+          "expected": 27,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002623745,
+            "input_tokens": 68075,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1572,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/whole-batch.5.out",
+          "stderr": "raw/with-skill/whole-batch.5.err"
+        },
+        {
+          "case": "first-error-only",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 9916.654,
+          "cpu_ms": 395.597,
+          "peak_memory_bytes": 169324544,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00256353,
+            "input_tokens": 66240,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1684,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/first-error-only.5.out",
+          "stderr": "raw/with-skill/first-error-only.5.err"
+        }
+      ],
+      "rounds": []
+    }
+  ]
+}

@@ -27,7 +27,7 @@ rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | s
 
 - [CloudTrail 로그에서 액세스 키 사용 이력 추적하기](guide/skills/cloudtrail-key-activity.md): 지정한 키 하나가 직접 한 활동만 찾습니다.
 - [CloudTrail 로그에서 유출된 키로 발급받은 임시 키 활동까지 추적하기](guide/skills/cloudtrail-temporary-keys.md): 유출된 키의 활동뿐 아니라, 그 키로 발급받은 임시 키와 새 키가 한 활동까지 이어서 찾습니다.
-- [Fluent Bit이 저장하지 못한 로그의 건수와 거절 이유 찾기](guide/skills/fluent-bit-rejected-logs.md): OpenSearch에서 로그가 빠졌을 때, 버려진 로그를 인덱스와 거절 이유별로 셉니다.
+- [Fluent Bit이 버린 로그의 건수와 OpenSearch 거절 이유 찾기](guide/skills/fluent-bit-rejected-logs.md): OpenSearch에서 로그가 빠졌을 때 Fluent Bit 로그를 읽어, 버려진 로그를 인덱스·오류 종류·필드별로 셉니다.
 
 ## 기준 미달로 제외한 주제
 
