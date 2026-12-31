@@ -1,7 +1,7 @@
 # Engineering Field Guide
 
 - Core rule: no evidence, no claim. Levels (L0-L3), comparisons and recommendations are computed by `efg` from `evidence/`. Never write them by hand in `guide/`.
-- A page or skill is accepted only if an AI agent that gets it beats the same agent with no context: pass rate at least 30 points higher, or no fewer right answers and at least 30% less time or cost. `efg check` enforces it. Pick problems an unaided agent finds hard: run the `without-` side first and drop the topic if it already answers well and quickly.
+- A page or skill is accepted only if an AI agent that gets it beats the same agent with no context: pass rate at least 30 points higher, or no fewer right answers and at least 30% less time or cost. `efg check` enforces it. Compare on `claude-sonnet-5-6` or a stronger model, never a smaller one: people do not give this work to small models, and beating one proves little. Pick problems an unaided agent finds hard: run the `without-` side first and drop the topic if it already answers well and quickly.
 - What the agent gets must not contain the answer of a compared case, and both sides must get the same model, prompt, tools and data.
 - Every submission is judged by a separate agent with docs/REVIEW.md. Never give that agent the author's reasoning.
 - `evidence/` is append-only. Never edit, delete or rename anything in it, failed experiments included. To correct a result, fix the definition in `evals/` and run again.
