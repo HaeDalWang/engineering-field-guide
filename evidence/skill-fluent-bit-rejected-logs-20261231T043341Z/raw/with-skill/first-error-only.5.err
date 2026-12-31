@@ -1,0 +1,3 @@
+Skill {"skill":"fluent-bit-rejected-logs"}
+Bash {"command":"python3 /tmp/agent.PcIWHs/.claude/skills/fluent-bit-rejected-logs/rejected_logs.py /tmp/efg-44438-1798691621769804652/data/first-error-only/input > /tmp/agent.PcIWHs/answer.tsv; echo \"exit=$?\"; cat /tmp/agent.PcIWHs/answer.tsv","description":"Run bundled script on log folder and write answer.tsv"}
+Bash {"command":"printf 'INCOMPLETE\\n' > /tmp/agent.PcIWHs/answer.tsv && cat /tmp/agent.PcIWHs/answer.tsv","description":"Overwrite answer.tsv with INCOMPLETE and show it"}

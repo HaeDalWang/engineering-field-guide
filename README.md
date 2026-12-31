@@ -23,9 +23,10 @@ rg -lz "$KEY" "$INPUT" | xargs gzip -dc | jq -r --arg key "$KEY" '.Records[] | s
 
 ## 가이드 목록
 
-현재 올라가 있는 스킬은 1개입니다.
+현재 올라가 있는 스킬은 2개입니다.
 
 - [CloudTrail 로그에서 액세스 키 추적하기](guide/skills/cloudtrail-key-activity.md)
+- [Fluent Bit이 저장하지 못한 로그의 건수와 거절 이유 찾기](guide/skills/fluent-bit-rejected-logs.md)
 
 ## 시도했지만 올리지 않은 주제
 

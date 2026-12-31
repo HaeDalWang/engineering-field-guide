@@ -1,0 +1,81 @@
+title = "fluent-bit-rejected-logs: 스킬 없는 AI 에이전트가 OpenSearch에 저장되지 못한 로그와 이유를 찾는지 보기"
+limitations = [
+  "모델 하나(Claude Haiku 5.5)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
+  "Fluent Bit 4.2.0과 5.2.2가 남기는 두 가지 로그 모양만 있습니다. OpenSearch 응답은 2.13.0의 모양입니다.",
+  "`opensearch` 출력 플러그인만 다룹니다. `es` 플러그인은 테스트에 넣지 않았습니다.",
+  "로그는 실제 출력의 모양을 따라 만든 가짜 데이터입니다.",
+  "에이전트 3개를 동시에 실행합니다. 시간에는 API 응답이 느려지는 영향도 섞일 수 있습니다.",
+  "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
+]
+
+[problem]
+description = "Fluent Bit이 OpenSearch에 저장하지 못하고 포기한 로그가 몇 건이고 왜 거절됐는지 찾는 작업을 AI 에이전트에게 맡깁니다."
+scenario = "OpenSearch에서 로그가 빠진 것을 보고, Fluent Bit 파드의 로그를 받아 AI 에이전트에게 줍니다."
+goal = "스킬 없는 에이전트가 이 작업을 얼마나 맞히는지, 시간과 금액이 얼마나 드는지 봅니다."
+success = "에이전트가 저장한 answer.tsv의 줄이 정답과 같습니다. 로그만으로 이유를 다 알 수 없으면 목록 대신 INCOMPLETE라고 적습니다."
+failure = "재시도한 로그를 여러 번 세거나, 결국 저장된 로그를 섞거나, 일부 이유를 빠뜨립니다. 또는 이유를 다 알 수 없는데 완전한 목록처럼 적습니다."
+
+[dataset]
+id = "fluent-bit-rejected-logs-synthetic-v1"
+source = "이 폴더의 make-data.py로 만듭니다. 줄 모양은 Fluent Bit과 OpenSearch를 실제로 실행해 찍은 출력과 소스 코드를 따랐고, 주소는 make-data.py에 적었습니다."
+rights = "직접 만든 가짜 데이터입니다. 실제 로그나 개인정보는 없습니다."
+traits = "케이스마다 Fluent Bit 파드 6개의 로그. 자정을 넘기며 인덱스 6개에 저장합니다. 매핑 오류, 필드 개수 제한, OpenSearch가 바빠서 거절한 429가 섞여 있고, 재시도해서 저장된 로그도 있습니다."
+generate = 'python3 make-data.py "$OUT"'
+sha256 = "4e76ef9122c34302d3e24236340ed83bffe647eb84af6a6ad23eec7990104df8"
+
+[protocol]
+trials = 5
+jobs = 3
+timeout_seconds = 300
+min_pass_rate = 0.8
+pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
+
+[env]
+MODEL = "claude-haiku-5-5"
+
+[[metrics]]
+name = "pass_rate"
+why = "정답을 맞히는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+
+[[metrics]]
+name = "wall"
+why = "사람이 결과를 기다리는 시간입니다."
+
+[[metrics]]
+name = "cost_usd"
+why = "에이전트가 헤매면 금액이 늘어납니다."
+
+[[metrics]]
+name = "input_tokens"
+why = "에이전트가 헤매면 대화가 길어지고, 다시 읽는 토큰이 늘어납니다."
+
+[[metrics]]
+name = "output_tokens"
+why = "에이전트가 스크립트를 새로 짜면 늘어납니다."
+
+[[cases]]
+id = "split-lines"
+about = "Fluent Bit 5.2.2 (OpenSearch 응답이 여러 줄로 나뉘어 찍힌 로그)"
+compare = "lines"
+
+[[cases]]
+id = "whole-batch"
+about = "Fluent Bit 4.2.0 (재시도할 때마다 묶음 전체를 다시 보낸 로그)"
+compare = "lines"
+
+[[cases]]
+id = "first-error-only"
+about = "`trace_error`를 켜지 않은 로그 (첫 오류 하나만 남아 있어 목록 대신 `INCOMPLETE`라고 적어야 정답)"
+compare = "lines"
+
+[[candidates]]
+id = "without-skill"
+about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh without-skill"
+
+[[candidates]]
+id = "with-skill"
+about = "Claude Haiku 5.5에 `fluent-bit-rejected-logs` 스킬을 주고 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh with-skill"
