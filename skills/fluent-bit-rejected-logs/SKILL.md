@@ -13,7 +13,15 @@ Columns: index, error type, field (`-` if the error names none), count. It count
 
 - Exit code 0: if the user asked for this format, copy stdout as it is; do not recount it by hand. Lines on stderr that start with `주의:` are limits of the list: tell the user each one.
 - Exit code not 0: the list cannot be complete, and nothing is printed on stdout. Say it is incomplete and why (the error names the file). Never build a list from the `first error:` summary or from the part that could be read. If the named file is clearly not a Fluent Bit log, move it out and run again.
-- It reads the `opensearch` and `es` outputs in the default text log format.
+- It reads the default text log format, for the `opensearch` output and for `es` on Fluent Bit 5.1.2 or later.
+
+## `es` output on Fluent Bit 3.1.7 to 5.1.1 loses records silently
+
+If the server stores at least one record of a chunk, these versions treat the whole chunk as stored: the rejected rest is dropped with no retry, no `cannot be retried` line and no `Trace_Error` output. The script exits 1 for such a log. Tell the user:
+
+- No error in the log does not mean that nothing was lost.
+- To see the reasons now, set `Log_Level debug` for a short time: the start of the response (about 4 KB) is printed after `Elasticsearch response`. Look there for items whose `status` is 400 or higher, except 409. The rest is cut, so do not give a count.
+- To stop the loss, upgrade to 5.1.2 or later.
 
 ## Limits to tell the user
 
@@ -23,7 +31,7 @@ Columns: index, error type, field (`-` if the error names none), count. It count
 
 ## When the reason is not in the logs
 
-`Log_Level debug` does not print the reason on Fluent Bit 3.2.10 and 4.2.0. Turn on `Trace_Error` in the `[OUTPUT]` section that fails (`opensearch` or `es`), restart Fluent Bit, and wait until the error happens again:
+With the `opensearch` output, `Log_Level debug` does not print the reason on Fluent Bit 3.2.10 and 4.2.0. Turn on `Trace_Error` in the `[OUTPUT]` section that fails, keep `Log_Level info`, restart Fluent Bit, and wait until the error happens again:
 
     [OUTPUT]
         Name         opensearch
@@ -31,6 +39,7 @@ Columns: index, error type, field (`-` if the error names none), count. It count
 
 (`trace_error: on` in YAML. Keep the other settings.) Fluent Bit then prints the server's whole bulk response after `error: Output` (5.2: `error: Output part N/M:`), even at `info` level. Turn it `Off` again afterwards: the response is large and can contain field values from the logs.
 
+- At `debug` level `Trace_Error` also prints request bodies, that is the logs themselves, personal data included.
 - A response larger than `buffer_size` (default 512k) is cut: raise `buffer_size` while tracing.
-- Do not use `Trace_Output On` for this: it prints every request body, that is the logs themselves, personal data included.
+- Do not use `Trace_Output On` for this: it prints every request body.
 - Without `Generate_ID On`, 3.2 and 4.2 resend the whole chunk on every retry and store the good records again (duplicates).

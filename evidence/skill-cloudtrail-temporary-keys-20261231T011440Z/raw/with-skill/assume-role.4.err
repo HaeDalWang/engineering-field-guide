@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-temporary-keys","args":"액세스 키 AKIAIOSFODNN7EXAMPLE, 로그 폴더 /tmp/efg-106262-1798679680201988963/data/assume-role/input, 결과를 현재 폴더 answer.tsv에 기록"}
+Bash {"command":"python3 /tmp/agent.pQazKV/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-106262-1798679680201988963/data/assume-role/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"EXIT=$?\"; wc -l \"$TMPDIR/events.tsv\"","description":"Run bundled trace script over CloudTrail logs"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" /tmp/agent.pQazKV/answer.tsv && head -3 /tmp/agent.pQazKV/answer.tsv && wc -l /tmp/agent.pQazKV/answer.tsv","description":"Copy result to answer.tsv in working folder"}

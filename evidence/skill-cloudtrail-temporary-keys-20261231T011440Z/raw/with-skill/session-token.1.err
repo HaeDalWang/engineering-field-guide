@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-temporary-keys","args":"AKIAIOSFODNN7EXAMPLE, input folder /tmp/efg-106262-1798679680201988963/data/session-token/input, output answer.tsv in current folder"}
+Bash {"command":"python3 -I /tmp/agent.YxHljb/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-106262-1798679680201988963/data/session-token/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"; echo \"exit=$?\"; wc -l \"$TMPDIR/events.tsv\"","description":"Run the bundled trace script over the log folder and check exit code"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" /tmp/agent.YxHljb/answer.tsv && wc -l /tmp/agent.YxHljb/answer.tsv && head -3 /tmp/agent.YxHljb/answer.tsv","description":"Copy result to answer.tsv and show first lines"}

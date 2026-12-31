@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE, folder /tmp/efg-15027-1798684580737388568/data/gitignored/input, output answer.tsv in current folder"}
+Bash {"command":"set -o pipefail; OUT=\"$TMPDIR/events.tsv\"; python3 -I /tmp/agent.TIg2hD/.claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-15027-1798684580737388568/data/gitignored/input AKIAIOSFODNN7EXAMPLE > \"$OUT\"; RC=$?; echo \"exit=$RC\"; echo \"lines=$(wc -l < \"$OUT\")\"; head -n 20 \"$OUT\"","description":"Run key search script on the CloudTrail folder"}
+Bash {"command":"tail -n 10 \"$TMPDIR/events.tsv\"; echo ---; grep -E 'AssumeRole|GetSessionToken|GetFederationToken|AssumeRoot|CreateAccessKey' \"$TMPDIR/events.tsv\"","description":"Show remaining events and any credential-issuing events"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" ./answer.tsv && wc -l ./answer.tsv && pwd","description":"Copy results to answer.tsv in current folder"}

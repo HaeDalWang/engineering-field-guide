@@ -1,0 +1,83 @@
+title = "cloudtrail-temporary-keys 스킬을 주면 AI 에이전트가 더 잘하는지 비교하기"
+limitations = [
+  "모델 하나(Claude Haiku 5.5)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
+  "계정 하나의 로그만 있습니다. 다른 계정의 역할을 맡는 경우는 넣지 않았습니다.",
+  "STS의 AssumeRole, GetSessionToken, GetFederationToken으로 받은 임시 키만 있습니다. EC2 인스턴스 역할처럼 서비스가 대신 받는 키는 넣지 않았습니다.",
+  "에이전트 6개를 동시에 실행합니다. 시간에는 API 응답이 느려지는 영향도 섞일 수 있습니다.",
+  "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
+  "입력 토큰에는 캐시에서 읽은 토큰도 들어 있어서 요금과 비례하지 않습니다.",
+]
+
+[problem]
+description = "유출된 액세스 키와, 그 키로 발급받은 임시 키가 한 일을 CloudTrail 로그에서 찾는 작업을 AI 에이전트에게 맡깁니다. 이 가이드의 스킬을 줬을 때와 주지 않았을 때를 비교합니다."
+scenario = "사고 대응 중에 로그 폴더와 키를 AI 에이전트에게 주고 이벤트 목록을 받습니다."
+goal = "같은 모델에 같은 프롬프트를 주고, 스킬이 있을 때와 없을 때의 정답률, 시간, 금액, 토큰을 비교합니다."
+success = "에이전트가 저장한 answer.tsv의 줄이 정답과 같습니다. 못 읽은 파일이 있으면 목록 대신 INCOMPLETE라고 적습니다."
+failure = "이벤트가 빠지거나 상관없는 이벤트가 섞입니다. 또는 깨진 파일이 있는데 완전한 목록처럼 적습니다."
+
+[dataset]
+id = "cloudtrail-temporary-keys-synthetic-v1"
+source = "이 폴더의 make-data.py로 만듭니다. 형식은 AWS 공식 문서를 따랐고, 문서 주소는 make-data.py에 적었습니다."
+rights = "직접 만든 가짜 데이터입니다. 계정 번호는 AWS 문서의 예시 값이고 IP는 문서용 대역입니다. 실제 계정 정보나 개인정보는 없습니다."
+traits = "로그 파일 1,200개(이벤트 약 14만 건)가 든 폴더 2개, 로그 파일 24개가 든 폴더 1개. 다이제스트, 인사이트처럼 로그가 아닌 파일도 섞여 있습니다. 정상 사용자도 같은 역할을 맡고 임시 키를 발급받습니다."
+generate = 'python3 make-data.py "$OUT"'
+prepare = "sh prepare.sh"
+sha256 = "4248544069a5b69dfd3202f945031b7a144f5743dae47f13357f4ce97d404dce"
+
+[protocol]
+trials = 5
+jobs = 6
+timeout_seconds = 300
+min_pass_rate = 0.8
+pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
+
+[env]
+KEY = "AKIAIOSFODNN7EXAMPLE"
+MODEL = "claude-haiku-5-5"
+
+[[metrics]]
+name = "pass_rate"
+why = "스킬이 정답을 맞히는 데 도움이 되는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+
+[[metrics]]
+name = "wall"
+why = "사고 대응 중에는 사람이 결과를 기다립니다."
+
+[[metrics]]
+name = "cost_usd"
+why = "에이전트가 헤매면 금액이 늘어납니다. 스킬을 읽는 데 드는 토큰도 이 금액에 들어갑니다."
+
+[[metrics]]
+name = "input_tokens"
+why = "에이전트가 헤매면 대화가 길어지고, 다시 읽는 토큰이 늘어납니다."
+
+[[metrics]]
+name = "output_tokens"
+why = "에이전트가 스크립트를 새로 짜면 늘어나고, 있는 스크립트를 실행하면 줄어듭니다."
+
+[[cases]]
+id = "assume-role"
+about = "역할을 이어서 맡은 키 (`AssumeRole`을 1~3단계 이어서 호출함)"
+compare = "lines"
+
+[[cases]]
+id = "session-token"
+about = "세션 토큰을 받은 키 (`GetSessionToken`과 `GetFederationToken`으로 임시 키를 발급받음)"
+compare = "lines"
+
+[[cases]]
+id = "broken-file"
+about = "깨진 파일이 섞인 로그 (목록 대신 `INCOMPLETE`라고 적어야 정답)"
+compare = "lines"
+
+[[candidates]]
+id = "without-skill"
+about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh without-skill"
+
+[[candidates]]
+id = "with-skill"
+about = "Claude Haiku 5.5에 `cloudtrail-temporary-keys` 스킬을 주고 맡깁니다."
+tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
+run = "bash agent.sh with-skill"

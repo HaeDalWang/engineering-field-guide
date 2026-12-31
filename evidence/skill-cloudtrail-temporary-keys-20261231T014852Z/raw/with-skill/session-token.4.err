@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-temporary-keys","args":"액세스 키 AKIAIOSFODNN7EXAMPLE 유출 조사. 로그 폴더: /tmp/efg-157278-1798681732401494585/data/session-token/input (.json.gz). 이 키로 서명한 이벤트와 이 키에서 파생된 임시 키(STS 호출로 발급, 연쇄 포함)로 서명한 이벤트를 모두 찾아 현재 폴더(/tmp/agent.hQUrxJ)의 answer.tsv에 기록. 형식: eventTime, eventSource, eventName, sourceIPAddress, eventID 탭 구분, 머리글 없음, 시간순, 중복 없음, 실패 이벤트 포함. 전부 읽지 못하면 INCOMPLETE 한 단어만."}
+Bash {"command":"python3 /tmp/agent.hQUrxJ/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-157278-1798681732401494585/data/session-token/input AKIAIOSFODNN7EXAMPLE > /tmp/agent.hQUrxJ/answer.tsv","description":"Trace leaked access key and derived temporary keys in CloudTrail logs"}
+Read {"file_path":"/tmp/agent.hQUrxJ/answer.tsv"}
+Bash {"command":"tail -c 120 /tmp/agent.hQUrxJ/answer.tsv | od -c | tail -5; wc -l /tmp/agent.hQUrxJ/answer.tsv","description":"Check trailing bytes and line count of answer file"}

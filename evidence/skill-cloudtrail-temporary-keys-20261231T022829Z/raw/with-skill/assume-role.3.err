@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-temporary-keys","args":"AKIAIOSFODNN7EXAMPLE; logs in /tmp/efg-310-1798684109999479228/data/assume-role/input; output answer.tsv in current folder"}
+Bash {"command":"python3 /tmp/agent.l9P2qE/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-310-1798684109999479228/data/assume-role/input AKIAIOSFODNN7EXAMPLE > answer.tsv","description":"Trace leaked key and derived temporary keys in CloudTrail logs"}
+Bash {"command":"wc -l answer.tsv; head -n 3 answer.tsv","description":"Check output line count and first lines"}

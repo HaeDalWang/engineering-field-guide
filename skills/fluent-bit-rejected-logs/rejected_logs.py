@@ -33,6 +33,7 @@ FIELDS = [
     re.compile(r"mapper \[(.+?)\] (?:cannot be changed|of different type)"),
 ]
 STRICT = re.compile(r"dynamic introduction of \[(.+?)\] within \[(.+?)\] is not allowed")
+VERSION = re.compile(r"Fluent Bit v(\d+)\.(\d+)\.(\d+)")
 NO_REASON = ("응답이 없습니다. 출력 플러그인에 `Trace_Error On`이 꺼져 있거나, 로그가 중간부터이거나, "
              "OpenSearch에 연결하지 못한 시도입니다")
 
@@ -178,6 +179,11 @@ def scan(path, text, problems, lost, waiting):
             else:
                 lost[key] = (path, history.pop(key))
     waiting.update(history)
+    # 3.1.7~5.1.1의 es는 묶음에서 한 건이라도 저장되면 나머지가 거절돼도 성공으로 보고, 아무것도 찍지 않습니다.
+    version = VERSION.search(text)
+    if re.search(r"\[output:es:|output=es\.", text) and not (version and not (3, 1, 7) <= tuple(map(int, version.groups())) < (5, 1, 2)):
+        problems.append(f"{path}: `es` 출력이 있고 Fluent Bit이 {version[0][12:] if version else '모르는 버전'}입니다. 3.1.7~5.1.1의 `es`는 일부만 거절된 "
+                        "로그를 재시도도 기록도 없이 버립니다. 그래서 이 로그로는 몇 건이 사라졌는지 알 수 없습니다")
     if not recognized:
         problems.append(f"{path}: Fluent Bit 로그 줄이 하나도 없습니다(빈 파일이거나 다른 형식)")
     elif text and not text.endswith("\n") and not text.endswith("}"):
