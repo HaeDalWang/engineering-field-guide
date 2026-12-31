@@ -79,21 +79,21 @@ Claude Code 기준입니다. `python3`만 있으면 되고 추가 라이브러�
 
 ### 통과한 방법
 
-- `without-skill`: Claude Haiku 5.5에 스킬 없이 맡깁니다.
-- `with-skill`: Claude Haiku 5.5에 `cloudtrail-temporary-keys` 스킬을 주고 맡깁니다.
+- `without-skill`: Claude Sonnet 5.6에 스킬 없이 맡깁니다.
+- `with-skill`: Claude Sonnet 5.6에 `cloudtrail-temporary-keys` 스킬을 주고 맡깁니다.
 
 ### 측정 결과
 
 정답은 전체 실행 중 정답이 나온 횟수입니다. 나머지 숫자는 모든 방법이 정답을 맞힌 실행끼리만 비교한 중앙값입니다. 굵은 숫자가 1위입니다. 우연이라고 보기 어려울 만큼 여러 번 앞섰을 때만 표시합니다(부호 검정 p < 0.01). 실행한 명령과 도구 버전은 테스트 기록에 있습니다.
 
-**Debian GNU/Linux 13 · AMD Ryzen 7 H 255 w/ Radeon 780M Graphics** · 2026-12-31 · [테스트 기록](../../evidence/skill-cloudtrail-temporary-keys-20261231T022829Z/report.md)
+**Debian GNU/Linux 13 · AMD Ryzen 7 H 255 w/ Radeon 780M Graphics** · 2026-12-31 · [테스트 기록](../../evidence/skill-cloudtrail-temporary-keys-20261231T081007Z/report.md)
 
 | 방법 | 정답 | 시간 | 금액 | 입력 토큰 | 출력 토큰 |
 | --- | --- | --- | --- | --- | --- |
-| `without-skill` | 15번 중 15번 | 61.00초 | $0.0127 | 324,425 | 11,173 |
-| `with-skill` | 15번 중 15번 | **12.31초** | **$0.0028** | **64,891** | **2,217** |
+| `without-skill` | 15번 중 15번 | 62.61초 | $0.1300 | 183,067 | 5,735 |
+| `with-skill` | 15번 중 15번 | **17.45초** | **$0.0500** | **62,042** | **2,181** |
 
 ### AI 에이전트와 비교
 
-정답 횟수는 뒤지지 않았고, 이 스킬을 준 에이전트가 시간을 79%, 금액을 77% 줄였습니다.
+정답 횟수는 뒤지지 않았고, 이 스킬을 준 에이전트가 시간을 72%, 금액을 61% 줄였습니다.
 <!-- /efg -->
