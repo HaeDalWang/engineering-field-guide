@@ -19,7 +19,9 @@ FIELDS = ("eventTime", "eventSource", "eventName", "sourceIPAddress", "eventID")
 NOT_LOGS = {".git", ".gitignore", ".DS_Store"}
 # 성공하면 새 키가 생기는 API. 로그에 새 키 ID가 없으면 더 따라갈 수 없으므로 알린다.
 ISSUES_KEY = {"AssumeRole", "AssumeRoleWithSAML", "AssumeRoleWithWebIdentity", "AssumeRoot",
-              "GetSessionToken", "GetFederationToken", "CreateAccessKey"}
+              "GetSessionToken", "GetFederationToken", "GetScopedCredentials", "GetDelegatedAccessToken", "CreateAccessKey"}
+# 다른 계정으로 들어갈 수 있는 API와, 요청에서 그 계정이 적히는 자리
+ENTERS_ACCOUNT = {"AssumeRole": "roleArn", "AssumeRoot": "targetPrincipal"}
 # 새 키 ID가 로그에 있어도 없어도, 그 뒤의 활동을 키 ID로는 다 이을 수 없는 요청
 CONSOLE = "콘솔 세션이나 `aws login`으로 이어질 수 있습니다. 거기서 받은 키는 목록에 없을 수 있습니다"
 LOGIN = "키가 아닌 로그인 수단을 만들거나 바꿨습니다. 그것으로 한 일은 목록에 없습니다"
@@ -33,7 +35,7 @@ UNFOLLOWABLE = {name: reason for reason, names in (
               "ReplaceIamInstanceProfileAssociation SendCommand StartSession StartAutomationExecution SendSSHPublicKey "
               "SendSerialConsoleSSHPublicKey ExecuteCommand CreateFunction UpdateFunctionCode UpdateFunctionConfiguration "
               "Invoke RunTask StartTask StartBuild"),
-    (OTHER, "GetCredentialsForIdentity GetRoleCredentials GetDataAccess CreateSession"),
+    (OTHER, "GetCredentialsForIdentity GetRoleCredentials GetDataAccess CreateSession GetWebIdentityToken"),
     (TRUST, "CreateRole UpdateAssumeRolePolicy CreateSAMLProvider UpdateSAMLProvider CreateOpenIDConnectProvider"),
 ) for name in names.split()}
 # 요청에 역할이 적혀 있으면 서비스에 역할을 넘겼을 수 있다.
@@ -65,16 +67,18 @@ def links(records):
     ("request", 서명한 키, 새 키 또는 None, API 이름, eventID, 따라갈 수 없는 이유, 맡은 역할의 계정)"""
     out, accounts = [], set()
     for event in records:
-        accounts.add(event.get("recipientAccountId"))
-        parent = signer(event)
+        parent, recipient = signer(event), event.get("recipientAccountId")
+        # 다른 계정의 역할을 맡은 이벤트에는 부른 쪽 로그에서도 역할 쪽 계정이 적힐 수 있어, 그 계정의 로그가 있다는 근거가 못 된다.
+        if not (parent and event.get("eventName") in ENTERS_ACCOUNT and event["userIdentity"].get("accountId") != recipient):
+            accounts.add(recipient)
         if not parent or event.get("errorCode"):
             continue
         name, event_id = str(event.get("eventName")), str(event.get("eventID"))
         children, reason = new_keys(event), unfollowable(event, name)
         if not children and name in ISSUES_KEY:
             children = [None]
-        role = str((event.get("requestParameters") or {}).get("roleArn") or "") if name == "AssumeRole" else ""
-        account = role.split(":")[4] if role.count(":") >= 5 else None
+        target = re.search(r"\d{12}", str((event.get("requestParameters") or {}).get(ENTERS_ACCOUNT.get(name))))
+        account = target[0] if target else None
         if reason:
             out.append(("request", parent, "", name, event_id, reason, None))
         out += [("request", parent, child, name, event_id, None, account) for child in children]
@@ -158,7 +162,7 @@ def main():
         parent = todo.pop(0)
         for child, name, event_id, reason, account in sorted(children.get(parent, ()), key=str):
             if account and account not in accounts:
-                reason_for_account = f"계정 {account}의 로그가 폴더에 없습니다. 그 계정에서 맡은 역할의 활동은 목록에 없습니다"
+                reason_for_account = f"계정 {account}의 로그가 폴더에 없습니다. 그 계정에서 한 일은 목록에 없습니다"
                 lost.setdefault(reason_for_account, {}).setdefault(name, set()).add((parent, event_id))
             if reason:
                 lost.setdefault(reason, {}).setdefault(name, set()).add((parent, event_id))
