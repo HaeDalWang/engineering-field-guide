@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-key-activity","args":"AKIAIOSFODNN7EXAMPLE /tmp/efg-115660-1798704322225579348/data/gitignored/input"}
+Bash {"command":"python3 -I .claude/skills/cloudtrail-key-activity/find_key.py /tmp/efg-115660-1798704322225579348/data/gitignored/input AKIAIOSFODNN7EXAMPLE > $TMPDIR/events.tsv; echo \"exit=$?\"; wc -l $TMPDIR/events.tsv; cat $TMPDIR/events.tsv"}
+Bash {"command":"cp $TMPDIR/events.tsv answer.tsv && wc -l answer.tsv && cut -f5 answer.tsv | sort -u | wc -l && find /tmp/efg-115660-1798704322225579348/data/gitignored/input -type f | wc -l"}

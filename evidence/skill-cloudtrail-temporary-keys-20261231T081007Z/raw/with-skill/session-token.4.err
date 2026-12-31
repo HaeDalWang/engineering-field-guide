@@ -1,0 +1,4 @@
+Skill {"skill":"cloudtrail-temporary-keys"}
+Bash {"command":"python3 /tmp/agent.L1GfiF/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-119915-1798704607795776465/data/session-token/input AKIAIOSFODNN7EXAMPLE > events.tsv"}
+Bash {"command":"awk -F'\\t' '$3==\"RunInstances\"' events.tsv; wc -l events.tsv"}
+Bash {"command":"cp events.tsv answer.tsv && wc -l answer.tsv"}
