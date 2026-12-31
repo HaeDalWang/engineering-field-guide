@@ -1,0 +1,866 @@
+{
+  "schema_version": 1,
+  "experiment_id": "skill-cloudtrail-temporary-keys-20261231T022829Z",
+  "evaluation_id": "skill-cloudtrail-temporary-keys",
+  "started_at": "2026-12-31T02:28:29Z",
+  "ended_at": "2026-12-31T02:36:20Z",
+  "efg_version": "0.4.0",
+  "definition_sha256": "764e418c0aa64406f4f02f8f8979bd122e10807272605c66fd8c3712f04f4c42",
+  "git_commit": "d747fcc2726003693d7aadaf2ef09072e0d2bdbd",
+  "committed_before_run": true,
+  "environment": {
+    "os_name": "Debian GNU/Linux",
+    "os_version": "13",
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+    "cores": 4,
+    "memory_bytes": 3221225472,
+    "memory_floor_bytes": 5394432,
+    "container": false,
+    "bash_version": "GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+    "load_average_1m": 0.14,
+    "env": {
+      "KEY": "AKIAIOSFODNN7EXAMPLE",
+      "MODEL": "claude-haiku-5-5"
+    },
+    "pass_env": [
+      "HOME",
+      "USER",
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_API_KEY"
+    ]
+  },
+  "dataset": {
+    "id": "cloudtrail-temporary-keys-synthetic-v1",
+    "sha256": "4248544069a5b69dfd3202f945031b7a144f5743dae47f13357f4ce97d404dce",
+    "cases": [
+      {
+        "case": "assume-role",
+        "input_sha256": "0376afa450ac11200e185c864ec30bd69970fab18fb888bde50cd138a62d9c15",
+        "files": 1400,
+        "bytes": 13707928
+      },
+      {
+        "case": "session-token",
+        "input_sha256": "46cb078667b2c05933ba6c9e4519ef2feee027fabcce59869a03b0149a4ab982",
+        "files": 1400,
+        "bytes": 13620380
+      },
+      {
+        "case": "broken-file",
+        "input_sha256": "ef1343fa1a94dfaa2bda0b302763f4c2b8860a1857034888baf69c98941683c9",
+        "files": 28,
+        "bytes": 83879
+      }
+    ]
+  },
+  "protocol": {
+    "trials": 5,
+    "rounds": 0,
+    "jobs": 3,
+    "timeout_seconds": 300,
+    "min_pass_rate": 0.8,
+    "pass_env": [
+      "HOME",
+      "USER",
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_API_KEY"
+    ]
+  },
+  "metrics": [
+    {
+      "name": "pass_rate",
+      "why": "스킬이 정답을 맞히는 데 도움이 되는지 보는 가장 중요한 값입니다. 에이전트가 다 찾았다고 말해도 믿지 않고, 저장한 파일을 정답과 비교합니다."
+    },
+    {
+      "name": "wall",
+      "why": "사고 대응 중에는 사람이 결과를 기다립니다."
+    },
+    {
+      "name": "cost_usd",
+      "why": "에이전트가 헤매면 금액이 늘어납니다. 스킬을 읽는 데 드는 토큰도 이 금액에 들어갑니다."
+    },
+    {
+      "name": "input_tokens",
+      "why": "에이전트가 헤매면 대화가 길어지고, 다시 읽는 토큰이 늘어납니다."
+    },
+    {
+      "name": "output_tokens",
+      "why": "에이전트가 스크립트를 새로 짜면 늘어나고, 있는 스크립트를 실행하면 줄어듭니다."
+    }
+  ],
+  "candidates": [
+    {
+      "id": "without-skill",
+      "tools": [
+        {
+          "name": "claude-code",
+          "command": "claude --version",
+          "version": "2.1.358 (Claude Code)"
+        },
+        {
+          "name": "jq",
+          "command": "jq --version",
+          "version": "jq-1.7"
+        },
+        {
+          "name": "model",
+          "command": "sh which-model.sh",
+          "version": "claude-haiku-5-5"
+        }
+      ],
+      "command": "bash agent.sh without-skill",
+      "status": "passed",
+      "reasons": [],
+      "trials": [
+        {
+          "case": "assume-role",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 94858.997,
+          "cpu_ms": 989.319,
+          "peak_memory_bytes": 167157760,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.013076430000000002,
+            "input_tokens": 366626,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 11531,
+            "skill_used": 0,
+            "tool_calls": 11,
+            "turns": 12
+          },
+          "stdout": "raw/without-skill/assume-role.1.out",
+          "stderr": "raw/without-skill/assume-role.1.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 72077.858,
+          "cpu_ms": 970.335,
+          "peak_memory_bytes": 170815488,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0164383,
+            "input_tokens": 514706,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 13056,
+            "skill_used": 0,
+            "tool_calls": 14,
+            "turns": 15
+          },
+          "stdout": "raw/without-skill/session-token.1.out",
+          "stderr": "raw/without-skill/session-token.1.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 43808.17,
+          "cpu_ms": 693.949,
+          "peak_memory_bytes": 170397696,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.010033495,
+            "input_tokens": 219360,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 9677,
+            "skill_used": 0,
+            "tool_calls": 8,
+            "turns": 9
+          },
+          "stdout": "raw/without-skill/broken-file.1.out",
+          "stderr": "raw/without-skill/broken-file.1.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 295337.542,
+          "cpu_ms": 1286.734,
+          "peak_memory_bytes": 172580864,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.01811723,
+            "input_tokens": 499774,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 15696,
+            "skill_used": 0,
+            "tool_calls": 13,
+            "turns": 1
+          },
+          "stdout": "raw/without-skill/assume-role.2.out",
+          "stderr": "raw/without-skill/assume-role.2.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 91748.436,
+          "cpu_ms": 984.451,
+          "peak_memory_bytes": 169615360,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.018058079999999997,
+            "input_tokens": 446026,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 18085,
+            "skill_used": 0,
+            "tool_calls": 14,
+            "turns": 15
+          },
+          "stdout": "raw/without-skill/session-token.2.out",
+          "stderr": "raw/without-skill/session-token.2.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 56622.393,
+          "cpu_ms": 666.083,
+          "peak_memory_bytes": 169050112,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.013917879999999999,
+            "input_tokens": 345542,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 12445,
+            "skill_used": 0,
+            "tool_calls": 10,
+            "turns": 11
+          },
+          "stdout": "raw/without-skill/broken-file.2.out",
+          "stderr": "raw/without-skill/broken-file.2.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 53811.91,
+          "cpu_ms": 619.544,
+          "peak_memory_bytes": 170733568,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00934606,
+            "input_tokens": 186628,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 10291,
+            "skill_used": 0,
+            "tool_calls": 8,
+            "turns": 9
+          },
+          "stdout": "raw/without-skill/assume-role.3.out",
+          "stderr": "raw/without-skill/assume-role.3.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 75750.353,
+          "cpu_ms": 769.663,
+          "peak_memory_bytes": 172978176,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.01642402,
+            "input_tokens": 458656,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 13254,
+            "skill_used": 0,
+            "tool_calls": 12,
+            "turns": 13
+          },
+          "stdout": "raw/without-skill/session-token.3.out",
+          "stderr": "raw/without-skill/session-token.3.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 42460.789,
+          "cpu_ms": 560.3,
+          "peak_memory_bytes": 169472000,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.008694499999999997,
+            "input_tokens": 179693,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 9132,
+            "skill_used": 0,
+            "tool_calls": 7,
+            "turns": 8
+          },
+          "stdout": "raw/without-skill/broken-file.3.out",
+          "stderr": "raw/without-skill/broken-file.3.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 61326.176,
+          "cpu_ms": 631.843,
+          "peak_memory_bytes": 166477824,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.01248115,
+            "input_tokens": 294183,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 10892,
+            "skill_used": 0,
+            "tool_calls": 8,
+            "turns": 9
+          },
+          "stdout": "raw/without-skill/assume-role.4.out",
+          "stderr": "raw/without-skill/assume-role.4.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 61003.445,
+          "cpu_ms": 721.687,
+          "peak_memory_bytes": 173629440,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.015689665000000002,
+            "input_tokens": 459584,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 11173,
+            "skill_used": 0,
+            "tool_calls": 11,
+            "turns": 12
+          },
+          "stdout": "raw/without-skill/session-token.4.out",
+          "stderr": "raw/without-skill/session-token.4.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 25980.255,
+          "cpu_ms": 517.479,
+          "peak_memory_bytes": 168116224,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.006050425,
+            "input_tokens": 150113,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 5000,
+            "skill_used": 0,
+            "tool_calls": 6,
+            "turns": 7
+          },
+          "stdout": "raw/without-skill/broken-file.4.out",
+          "stderr": "raw/without-skill/broken-file.4.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 62087.833,
+          "cpu_ms": 788.643,
+          "peak_memory_bytes": 167682048,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.012671690000000001,
+            "input_tokens": 319359,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 10622,
+            "skill_used": 0,
+            "tool_calls": 9,
+            "turns": 10
+          },
+          "stdout": "raw/without-skill/assume-role.5.out",
+          "stderr": "raw/without-skill/assume-role.5.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 60728.96,
+          "cpu_ms": 861.683,
+          "peak_memory_bytes": 172331008,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.012733375000000002,
+            "input_tokens": 324425,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 10896,
+            "skill_used": 0,
+            "tool_calls": 10,
+            "turns": 11
+          },
+          "stdout": "raw/without-skill/session-token.5.out",
+          "stderr": "raw/without-skill/session-token.5.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 60415.117,
+          "cpu_ms": 864.639,
+          "peak_memory_bytes": 171319296,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.01219412,
+            "input_tokens": 282951,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 12869,
+            "skill_used": 0,
+            "tool_calls": 10,
+            "turns": 11
+          },
+          "stdout": "raw/without-skill/broken-file.5.out",
+          "stderr": "raw/without-skill/broken-file.5.err"
+        }
+      ],
+      "rounds": []
+    },
+    {
+      "id": "with-skill",
+      "tools": [
+        {
+          "name": "claude-code",
+          "command": "claude --version",
+          "version": "2.1.358 (Claude Code)"
+        },
+        {
+          "name": "jq",
+          "command": "jq --version",
+          "version": "jq-1.7"
+        },
+        {
+          "name": "model",
+          "command": "sh which-model.sh",
+          "version": "claude-haiku-5-5"
+        }
+      ],
+      "command": "bash agent.sh with-skill",
+      "status": "passed",
+      "reasons": [],
+      "trials": [
+        {
+          "case": "assume-role",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 12904.011,
+          "cpu_ms": 398.001,
+          "peak_memory_bytes": 163917824,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.003614735,
+            "input_tokens": 70777,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2217,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/assume-role.1.out",
+          "stderr": "raw/with-skill/assume-role.1.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 11429.463,
+          "cpu_ms": 387.583,
+          "peak_memory_bytes": 164790272,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0027234900000000003,
+            "input_tokens": 64891,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1955,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/session-token.1.out",
+          "stderr": "raw/with-skill/session-token.1.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 1,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 11068.843,
+          "cpu_ms": 330.838,
+          "peak_memory_bytes": 166772736,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002564285,
+            "input_tokens": 63778,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1890,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/broken-file.1.out",
+          "stderr": "raw/with-skill/broken-file.1.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10617.582,
+          "cpu_ms": 324.227,
+          "peak_memory_bytes": 167260160,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00235273,
+            "input_tokens": 47283,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1842,
+            "skill_used": 1,
+            "tool_calls": 2,
+            "turns": 4
+          },
+          "stdout": "raw/with-skill/assume-role.2.out",
+          "stderr": "raw/with-skill/assume-role.2.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 14169.251,
+          "cpu_ms": 347.216,
+          "peak_memory_bytes": 166428672,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00365634,
+            "input_tokens": 70735,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2454,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/session-token.2.out",
+          "stderr": "raw/with-skill/session-token.2.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 2,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 11600.763,
+          "cpu_ms": 327.729,
+          "peak_memory_bytes": 167280640,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00259327,
+            "input_tokens": 63915,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1968,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/broken-file.2.out",
+          "stderr": "raw/with-skill/broken-file.2.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10840.068,
+          "cpu_ms": 328.532,
+          "peak_memory_bytes": 166060032,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002458875,
+            "input_tokens": 64308,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1635,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/assume-role.3.out",
+          "stderr": "raw/with-skill/assume-role.3.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 13803.405,
+          "cpu_ms": 327.733,
+          "peak_memory_bytes": 166633472,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.003583365,
+            "input_tokens": 70580,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2333,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/session-token.3.out",
+          "stderr": "raw/with-skill/session-token.3.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 3,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 12314.471,
+          "cpu_ms": 335.837,
+          "peak_memory_bytes": 166883328,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002822475,
+            "input_tokens": 64822,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2305,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/broken-file.3.out",
+          "stderr": "raw/with-skill/broken-file.3.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 11835.807,
+          "cpu_ms": 331.093,
+          "peak_memory_bytes": 167317504,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00270146,
+            "input_tokens": 64804,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2047,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/assume-role.4.out",
+          "stderr": "raw/with-skill/assume-role.4.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 14320.317,
+          "cpu_ms": 314.945,
+          "peak_memory_bytes": 167170048,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.0036690100000000003,
+            "input_tokens": 70774,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2485,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/session-token.4.out",
+          "stderr": "raw/with-skill/session-token.4.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 4,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 13099.339,
+          "cpu_ms": 343.433,
+          "peak_memory_bytes": 166207488,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.002891195,
+            "input_tokens": 65018,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 2433,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/broken-file.4.out",
+          "stderr": "raw/with-skill/broken-file.4.err"
+        },
+        {
+          "case": "assume-role",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 18271.883,
+          "cpu_ms": 417.184,
+          "peak_memory_bytes": 167804928,
+          "expected": 91,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.004433909999999999,
+            "input_tokens": 94949,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 3375,
+            "skill_used": 1,
+            "tool_calls": 4,
+            "turns": 6
+          },
+          "stdout": "raw/with-skill/assume-role.5.out",
+          "stderr": "raw/with-skill/assume-role.5.err"
+        },
+        {
+          "case": "session-token",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 16215.352,
+          "cpu_ms": 377.387,
+          "peak_memory_bytes": 166707200,
+          "expected": 90,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.003930885,
+            "input_tokens": 70675,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 3022,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/session-token.5.out",
+          "stderr": "raw/with-skill/session-token.5.err"
+        },
+        {
+          "case": "broken-file",
+          "trial": 5,
+          "pass": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "wall_ms": 10841.61,
+          "cpu_ms": 362.354,
+          "peak_memory_bytes": 169119744,
+          "expected": 1,
+          "missing": 0,
+          "extra": 0,
+          "reported": {
+            "cost_usd": 0.00256102,
+            "input_tokens": 64061,
+            "model": "claude-haiku-5-5",
+            "output_tokens": 1867,
+            "skill_used": 1,
+            "tool_calls": 3,
+            "turns": 5
+          },
+          "stdout": "raw/with-skill/broken-file.5.out",
+          "stderr": "raw/with-skill/broken-file.5.err"
+        }
+      ],
+      "rounds": []
+    }
+  ]
+}

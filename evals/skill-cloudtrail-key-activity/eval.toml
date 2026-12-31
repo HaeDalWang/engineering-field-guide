@@ -1,8 +1,8 @@
 title = "cloudtrail-key-activity 스킬을 주면 AI 에이전트가 더 잘하는지 비교하기"
 limitations = [
-  "모델 하나(Claude Haiku 5.5)로만 테스트했습니다. 더 큰 모델에서는 차이가 줄 수 있습니다.",
+  "모델 하나(Claude Sonnet 5.6)로만 테스트합니다. 다른 모델에서는 결과가 다를 수 있습니다.",
   "문제 하나를 테스트 케이스 3개로 바꿔서 냈습니다. 다른 로그 조사에도 도움이 되는지는 확인하지 않았습니다.",
-  "에이전트 6개를 동시에 실행했습니다. 시간에는 API 응답이 느려지는 영향도 섞여 있습니다.",
+  "에이전트 3개를 동시에 실행합니다. 시간에는 API 응답이 느려지는 영향도 섞일 수 있습니다.",
   "모델의 답은 매번 달라서, 다시 실행하면 숫자가 조금 바뀝니다.",
   "입력 토큰에는 캐시에서 읽은 토큰도 들어 있어서 요금과 비례하지 않습니다.",
   "계정의 사용량 한도가 다 찼을 때 실행해서 30번 모두 시작하지 못한 기록이 하나 있습니다(skill-cloudtrail-key-activity-20261230T015910Z, 정답 0번). 그 뒤로는 모델이 응답하는지 먼저 확인하고 시작합니다.",
@@ -28,14 +28,14 @@ sha256 = "f2fff178fbe17901b73324519cf1ac6fd7f210347ce6758ede456a3efcf17907"
 
 [protocol]
 trials = 5
-jobs = 6
+jobs = 3
 timeout_seconds = 300
 min_pass_rate = 0.8
 pass_env = ["HOME", "USER", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"]
 
 [env]
 KEY = "AKIAIOSFODNN7EXAMPLE"
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-6"
 
 [[metrics]]
 name = "pass_rate"
@@ -74,12 +74,12 @@ compare = "lines"
 
 [[candidates]]
 id = "without-skill"
-about = "Claude Haiku 5.5에 스킬 없이 맡깁니다."
+about = "Claude Sonnet 5.6에 스킬 없이 맡깁니다."
 tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh without-skill"
 
 [[candidates]]
 id = "with-skill"
-about = "Claude Haiku 5.5에 `cloudtrail-key-activity` 스킬을 주고 맡깁니다."
+about = "Claude Sonnet 5.6에 `cloudtrail-key-activity` 스킬을 주고 맡깁니다."
 tools = { claude-code = "claude --version", model = "sh which-model.sh", jq = "jq --version" }
 run = "bash agent.sh with-skill"

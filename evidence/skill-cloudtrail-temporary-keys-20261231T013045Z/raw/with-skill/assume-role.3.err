@@ -1,0 +1,5 @@
+Skill {"skill":"cloudtrail-temporary-keys","args":"액세스 키 AKIAIOSFODNN7EXAMPLE; 로그 폴더 /tmp/efg-135042-1798680645145664725/data/assume-role/input; 출력 answer.tsv (현재 폴더)"}
+Bash {"command":"python3 /tmp/agent.HjAOou/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-135042-1798680645145664725/data/assume-role/input AKIAIOSFODNN7EXAMPLE > \"$TMPDIR/events.tsv\"","description":"Trace leaked key and derived temporary keys in CloudTrail logs"}
+Bash {"command":"cp \"$TMPDIR/events.tsv\" answer.tsv","description":"Copy trace result to answer.tsv in current folder"}
+Read {"file_path":"/tmp/agent.HjAOou/answer.tsv"}
+Bash {"command":"head -2 answer.tsv | cat -A; wc -l answer.tsv","description":"Check answer.tsv format and line count"}

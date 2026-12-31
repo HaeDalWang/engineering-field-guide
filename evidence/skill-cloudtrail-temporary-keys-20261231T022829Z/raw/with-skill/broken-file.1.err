@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-temporary-keys"}
+Bash {"command":"python3 /tmp/agent.bvOjnp/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-310-1798684109999479228/data/broken-file/input AKIAIOSFODNN7EXAMPLE > answer.tsv","description":"Trace leaked key and derived temporary keys in CloudTrail logs into answer.tsv"}
+Bash {"command":"printf 'INCOMPLETE\\n' > answer.tsv","description":"Overwrite answer.tsv with INCOMPLETE marker"}

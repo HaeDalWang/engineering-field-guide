@@ -1,0 +1,3 @@
+Skill {"skill":"cloudtrail-temporary-keys","args":"액세스 키 AKIAIOSFODNN7EXAMPLE 유출. 입력: /tmp/efg-191162-1798683127113747103/data/session-token/input (CloudTrail .json.gz). 출력: 현재 폴더 answer.tsv"}
+Bash {"command":"python3 /tmp/agent.KCg44b/.claude/skills/cloudtrail-temporary-keys/trace_key.py /tmp/efg-191162-1798683127113747103/data/session-token/input AKIAIOSFODNN7EXAMPLE > answer.tsv","description":"Trace the leaked key and derived temporary keys through CloudTrail logs"}
+Read {"file_path":"/tmp/agent.KCg44b/answer.tsv"}
