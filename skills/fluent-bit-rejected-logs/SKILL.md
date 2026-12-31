@@ -9,10 +9,17 @@ Run the bundled script on the folder of Fluent Bit logs (`kubectl logs` output).
 
     python3 <this skill's folder>/rejected_logs.py LOG_FOLDER > rejected.tsv
 
-Columns: index, error type, field (`-` if the error names none), count. It counts only chunks that were given up, only what was still not stored at the last attempt, and each record once. If the user asked for this format, its stdout is the answer: copy it as it is, no need to verify it by hand. stderr shows one example reason per error.
+Columns: index, error type, field (`-` if the error names none), count. It counts only chunks that were given up, only what was still not stored at the last attempt, and each record once. stderr shows one example reason per error.
 
-- Exit code not 0: the list cannot be complete, and nothing is printed on stdout. Say it is incomplete and why (the error names the file and chunk). Never build a list from the `first error:` summary or from the part that could be read. If the named file is clearly not a Fluent Bit log, move it out and run again.
+- Exit code 0: if the user asked for this format, copy stdout as it is; do not recount it by hand. Lines on stderr that start with `주의:` are limits of the list: tell the user each one.
+- Exit code not 0: the list cannot be complete, and nothing is printed on stdout. Say it is incomplete and why (the error names the file). Never build a list from the `first error:` summary or from the part that could be read. If the named file is clearly not a Fluent Bit log, move it out and run again.
 - It reads the `opensearch` and `es` outputs in the default text log format.
+
+## Limits to tell the user
+
+- Response lines carry no chunk name, so the script pairs them by order. An attempt that failed without any response (for example a connection failure) can shift the pairing; the script exits 1 when a later attempt is left without one. It cannot see this if the log ends, or was cut, right there. So if the log shows connection errors and was trimmed or filtered, check the result against OpenSearch, or get the whole log.
+- Without `Generate_ID On`, a record rejected with 429 or 5xx at the last attempt may already have been stored by an earlier attempt that got no response; the list then counts a stored record as lost.
+- A log that does not begin at Fluent Bit's start cannot show chunks given up before it.
 
 ## When the reason is not in the logs
 
