@@ -9,6 +9,8 @@ Run the bundled script once. Do not explore the folder or write your own parser 
 
     python3 <this skill's folder>/trace_key.py LOG_FOLDER ACCESS_KEY > events.tsv
 
+Send exactly that as one Bash command, with nothing chained to it (no `;`, `&&`, `echo $?` or `wc`): chained commands can be refused for approval, and the tool result already reports a non-zero exit code.
+
 It reads every `*.json.gz` and `*.json` under the folder, follows new keys through any number of steps (temporary keys, and keys made with `CreateAccessKey`), includes failed requests, drops duplicate deliveries and sorts by time. Columns, tab separated, no header: eventTime, eventSource, eventName, sourceIPAddress, eventID. stderr lists which key was issued by which.
 
 Check the exit code.
