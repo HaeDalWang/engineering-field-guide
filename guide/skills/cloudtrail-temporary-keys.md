@@ -19,7 +19,7 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 - 추적 중인 키로 보낸 요청 중 성공한 것의 응답(`responseElements`)에서 새 키 ID를 읽고, 새 키가 더 없을 때까지 따라갑니다. 임시 키를 몇 번 이어서 발급받아도 따라갑니다. `CreateAccessKey`로 만든 장기 키도 따라갑니다.
 - 실패한 요청도 결과에 넣고, 같은 `eventID`는 한 번만 적습니다.
 - 깨진 파일, 권한이 없는 폴더, 심볼릭 링크로 연결된 폴더, 다른 형식의 파일처럼 읽지 못한 것이 있으면 이름을 알리고 exit code 1로 끝납니다. `.git`, `.gitignore`, `.DS_Store`와 다이제스트 파일은 알리지 않고 넘어갑니다.
-- 키 ID로는 뒤를 이을 수 없는 요청이 성공했으면, 목록은 출력하되 그 API 이름과 횟수를 알리고 exit code 1로 끝납니다. 콘솔 로그인(`GetSigninToken`, `CreateOAuth2Token`), 로그인 수단 만들기(`CreateLoginProfile` 등), 서버나 함수에서 역할을 쓰게 되는 요청(`RunInstances`, `CreateFunction`, 요청에 역할이 적힌 경우 등), 역할의 신뢰 정책 바꾸기, 새 키 ID가 로그에 없는 키 발급, 로그가 폴더에 없는 계정의 역할 맡기가 여기에 듭니다. 전체 목록은 [trace_key.py](../../skills/cloudtrail-temporary-keys/trace_key.py)의 `UNFOLLOWABLE`에 있습니다.
+- 키 ID로는 뒤를 이을 수 없는 요청이 성공했으면, 목록은 출력하되 그 API 이름과 횟수를 알리고 exit code 1로 끝납니다. 콘솔 로그인(`GetSigninToken`, `CreateOAuth2Token`), 로그인 수단 만들기(`CreateLoginProfile` 등), 서버나 함수에서 역할을 쓰게 되는 요청(`RunInstances`, `CreateFunction`, 요청에 역할이 적힌 경우 등), 역할의 신뢰 정책 바꾸기, 새 키 ID가 로그에 없는 키 발급, 로그가 폴더에 없는 다른 계정으로 들어가기(`AssumeRole`, `AssumeRoot`)가 여기에 듭니다. 전체 목록은 [trace_key.py](../../skills/cloudtrail-temporary-keys/trace_key.py)의 `UNFOLLOWABLE`에 있습니다.
 - stderr의 `[읽지 못함]`은 목록이 빠졌다는 뜻이고, `[따라가지 못함]`은 키로 서명한 이벤트는 모았지만 그 요청 뒤의 활동이 빠졌을 수 있다는 뜻입니다. SKILL.md는 에이전트에게 뒤의 경우 목록을 전달하면서 빠졌을 수 있는 부분을 꼭 말하라고 적었습니다.
 
 ## 테스트 방법
@@ -44,8 +44,9 @@ Claude Code 기준입니다. `python3`이 필요하고 추가 라이브러리는
 테스트하지 않은 것:
 
 - 테스트는 저장한 목록만 채점합니다. 에이전트가 빠졌을 수 있는 부분을 답변에 적는지는 채점하지 않고, 테스트 기록에도 답변이 남지 않습니다. 테스트 도구 밖에서 역할을 이어서 맡은 로그로 3번 실행해 보니 3번 모두 `RunInstances` 뒤의 활동이 빠졌을 수 있다고 적었습니다. 이 실행은 테스트 기록에 없습니다.
-- 콘솔 로그인, 서비스 역할, 로그가 없는 계정, `CreateAccessKey`, 읽지 못하는 폴더, 링크, 다른 형식은 작은 가짜 로그로 스크립트만 확인했고 저장소의 자동 테스트(`tests/`)에는 넣지 않았습니다. `CreateAccessKey`의 CloudTrail 예시는 AWS 문서에서 찾지 못해, 새 키 ID가 `responseElements.accessKey.accessKeyId`에 있다고 가정했습니다.
-- `AssumeRoot`, `AssumeRoleWithSAML`, `AssumeRoleWithWebIdentity`는 테스트하지 않았습니다.
+- 다른 계정으로 들어가기, 새 키 ID가 없는 키 발급, 콘솔 로그인, 서비스 역할은 에이전트 없이 스크립트만 작은 가짜 로그로 확인했습니다([자동 테스트](../../tests/trace_key.rs)). 읽지 못하는 폴더, 링크, 다른 형식의 파일도 스크립트만 직접 실행해 확인했고, 자동 테스트에는 없습니다.
+- `CreateAccessKey`의 CloudTrail 예시는 AWS 문서에서 찾지 못해, 새 키 ID가 `responseElements.accessKey.accessKeyId`에 있다고 가정했습니다.
+- `AssumeRoleWithSAML`과 `AssumeRoleWithWebIdentity`는 테스트하지 않았습니다.
 - 직접 만든 가짜 로그, 모델 하나(Claude Haiku 5.5)로만 테스트했습니다. 실제 크기의 로그나 다른 에이전트 도구로는 테스트하지 않았습니다.
 
 ## 테스트 결과
